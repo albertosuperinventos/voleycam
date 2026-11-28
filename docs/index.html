@@ -269,7 +269,7 @@ function start() {
     if (p.rules) u.rules = p.rules;
     if (p.clock) { u['clock/dir'] = p.clock.dir; u['clock/durMs'] = p.clock.durMs; }
     await liveRef.update(u);
-    await squadRef.child('team').set(p.squadTeam || null);
+    await squadRef.child('team').set(planSquadTeam(p) || null);
     // En la app: elegir también su emisión de YouTube (la misma fecha y hora)
     let yt = '';
     if (IS_NATIVE && p.when) {
@@ -278,6 +278,16 @@ function start() {
       if (b) { try { window.SportCamNative.ytUse(b.id); yt = ' y su emisión de YouTube'; } catch (e) {} }
     }
     toast('Partido cargado' + yt);
+  }
+  /* Convocatoria al cargar: la de un equipo que JUEGA ese partido y tiene convocatoria guardada
+     (así el júnior carga la del júnior aunque se guardara con otra); si no, la que se guardó. */
+  function planSquadTeam(p) {
+    const bt = squad.byTeam || {};
+    const has = id => id && bt[id] && bt[id].ids && Object.keys(bt[id].ids).length;
+    if (p.squadTeam && (p.squadTeam === p.homeId || p.squadTeam === p.awayId) && has(p.squadTeam)) return p.squadTeam;
+    if (has(p.homeId)) return p.homeId;
+    if (has(p.awayId)) return p.awayId;
+    return p.squadTeam || '';
   }
   function plansCard() {
     const day = 24 * 3600 * 1000;
@@ -288,8 +298,10 @@ function start() {
       const h = teamView(p.homeId, 'LOCAL'), a = teamView(p.awayId, 'VISITANTE');
       const d = p.when ? new Date(p.when) : null;
       const when = d ? d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : 'sin fecha';
-      const isCur = p.when === cur.when && p.homeId === cur.homeId && p.awayId === cur.awayId && (p.squadTeam || '') === (cur.squadTeam || '');
-      const extra = [p.info && p.info.cat, p.info && p.info.venue].filter(Boolean).join(' · ');
+      const isCur = p.when === cur.when && p.homeId === cur.homeId && p.awayId === cur.awayId && (planSquadTeam(p) || '') === (cur.squadTeam || '');
+      const st = planSquadTeam(p), stIds = st && squad.byTeam && squad.byTeam[st] && squad.byTeam[st].ids;
+      const conv = st ? `Conv.: ${teamView(st, '').short || teamView(st, '').name || ''} · ${stIds ? Object.keys(stIds).length : 0}` : 'Sin convocatoria';
+      const extra = [p.info && p.info.cat, p.info && p.info.venue, conv].filter(Boolean).join(' · ');
       return `<div class="item"><div class="grow"><b>${esc(h.short || h.name)} – ${esc(a.short || a.name)}</b>${isCur ? ' <span class="small" style="color:var(--accent)">✔ cargado</span>' : ''}<br>
         <span class="muted small">${esc(when)}${extra ? ' · ' + esc(extra) : ''}</span></div>
         <div style="display:flex;gap:6px">${isCur ? '' : `<button data-act="planLoad" data-v="${esc(id)}">▶ Cargar</button>`}<button class="danger" data-act="planDel" data-v="${esc(id)}">✕</button></div></div>`;
