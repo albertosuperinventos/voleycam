@@ -314,3 +314,7 @@ Falta después: resúmenes por jugadora con las jugadas 👪 de las familias (id
 - Idea futura: 🎯 con seguimiento automático (SAM 2 de Meta) en vez de congelar; zoom automático siguiendo el balón (VolleyVision/YOLO). Marcador automático descartado (poco fiable).
 - COMPILADO 27/11: App 1.9.4 — 📅 Próximos partidos (guardar/cargar datos de cada partido de un toque; en la app elige también su emisión YouTube por fecha/hora; se guarda solo al crear emisión) + texto de Terminar partido.
 - Pedido 27/11 (sin empezar, confirmar antes): sustituir los datalist de Competición/Pabellón/Categoría por sugerencias propias (botones bajo el campo con lo ya usado, filtrado al escribir, ✕ para olvidar). En Android el datalist tapa el campo, no se ve lo que se escribe y el ▼ no despliega.
+- COMPILADO 28/11: App 1.9.5 — al cargar un próximo partido, convocatoria del equipo que juega (con convocatoria guardada); la lista muestra «Conv.: equipo · n».
+- Pedido 29/11 (solo apuntar, sin compilar):
+  · Pantalla de TIEMPO MUERTO: ahora salen en grande los SETS y pequeños los puntos → debe ser al revés: PUNTOS del set en curso en grande y sets pequeño.
+  · Móvil emisor: los botones de acción de la columna (Jugada, Carmen, Bloqueo, Recepción, Repetir) sobran casi siempre porque se maneja desde el móvil mando → botón para OCULTAR/MOSTRAR esa columna (recordar la elección), por si algún día no hay móvil secundario.
