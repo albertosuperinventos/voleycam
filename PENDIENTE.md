@@ -317,4 +317,4 @@ Falta después: resúmenes por jugadora con las jugadas 👪 de las familias (id
 - COMPILADO 28/11: App 1.9.5 — al cargar un próximo partido, convocatoria del equipo que juega (con convocatoria guardada); la lista muestra «Conv.: equipo · n».
 - Pedido 29/11 (solo apuntar, sin compilar):
   · Pantalla de TIEMPO MUERTO: ahora salen en grande los SETS y pequeños los puntos → debe ser al revés: PUNTOS del set en curso en grande y sets pequeño.
-  · Móvil emisor: los botones de acción de la columna (Jugada, Carmen, Bloqueo, Recepción, Repetir) sobran casi siempre porque se maneja desde el móvil mando → botón para OCULTAR/MOSTRAR esa columna (recordar la elección), por si algún día no hay móvil secundario.
+  · Móvil emisor: los botones de acción de la columna (Jugada, Carmen, Bloqueo, Recepción, Repetir) sobran casi siempre porque se maneja desde el móvil mando → botón para OCULTAR/MOSTRAR esa columna (recordar la elección), por si algún día no hay móvil secundario. POR DEFECTO OCULTA.
