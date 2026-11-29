@@ -318,3 +318,6 @@ Falta después: resúmenes por jugadora con las jugadas 👪 de las familias (id
 - Pedido 29/11 (solo apuntar, sin compilar):
   · Pantalla de TIEMPO MUERTO: ahora salen en grande los SETS y pequeños los puntos → debe ser al revés: PUNTOS del set en curso en grande y sets pequeño.
   · Móvil emisor: los botones de acción de la columna (Jugada, Carmen, Bloqueo, Recepción, Repetir) sobran casi siempre porque se maneja desde el móvil mando → botón para OCULTAR/MOSTRAR esa columna (recordar la elección), por si algún día no hay móvil secundario. POR DEFECTO OCULTA.
+- Pedido 29/11 (para la próxima «compila»):
+  · Cámara en negro al volver de vertical a horizontal (2 veces): no parar la cámara al girar a vertical (solo reajustar tamaño al volver), reintentar si no arranca, ignorar giros dobles seguidos. Mientras: apagar/encender pantalla o ⟲ dos veces.
+  · Compartir desde el móvil secundario (sin WhatsApp): botón «QR para enviarlo desde otro móvil» con enlace wa.me/?text=mensaje → se escanea con el móvil principal y abre WhatsApp con el mensaje listo.
