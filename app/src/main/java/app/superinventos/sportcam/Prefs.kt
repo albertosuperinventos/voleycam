@@ -42,6 +42,11 @@ class Prefs(context: Context) {
     get() = sp.getBoolean("panEnabled", false)
     set(v) = sp.edit().putBoolean("panEnabled", v).apply()
 
+  /** Columna de jugadas (⭐ 💜 🧱 🛡 ⏪) visible en la pantalla de la cámara. Oculta por defecto. */
+  var marksVisible: Boolean
+    get() = sp.getBoolean("marksVisible", false)
+    set(v) = sp.edit().putBoolean("marksVisible", v).apply()
+
   var recordLocal: Boolean
     get() = sp.getBoolean("recordLocal", true)
     set(v) = sp.edit().putBoolean("recordLocal", v).apply()

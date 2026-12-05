@@ -86,6 +86,8 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
   private lateinit var dimOverlay: View
   private lateinit var tvDim: TextView
   private var muted = false
+  /** Se está copiando la grabación a la galería (puede tardar con partidos largos). */
+  @Volatile private var savingRecording = false
   @Volatile private var weakNetAt = 0L
   private var lastWeakWarn = 0L
   private var batteryWarned = 101
@@ -242,6 +244,14 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     dimOverlay = findViewById(R.id.dimOverlay)
     tvDim = findViewById(R.id.tvDim)
     btnMute.setOnClickListener { setMuted(!muted, fromUser = true) }
+    val marksCol = findViewById<View>(R.id.marksCol)
+    val btnMarksToggle = findViewById<TextView>(R.id.btnMarksToggle)
+    fun applyMarksCol() {
+      marksCol.visibility = if (prefs.marksVisible) View.VISIBLE else View.GONE
+      btnMarksToggle.text = if (prefs.marksVisible) "›" else "⭐\n‹"
+    }
+    btnMarksToggle.setOnClickListener { prefs.marksVisible = !prefs.marksVisible; applyMarksCol() }
+    applyMarksCol()
     findViewById<View>(R.id.btnDim).setOnClickListener { setDim(true) }
     fun flash(v: View, @Suppress("UNUSED_PARAMETER") ignored: String) {
       val b = v as TextView
@@ -592,10 +602,15 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     recordFile = null
     val start = recStartTs
     val end = serverNow()
+    savingRecording = true
     Thread {
       Thread.sleep(600)
-      val uri = RecordingSaver.moveToGallery(applicationContext, f)
-      if (uri != null) { lastRecording = Highlights.Recording(uri, start, end); rememberRecording(uri, start, end) }
+      // savingRecording se apaga después de poner lastRecording: Terminar partido lo mira en ese orden
+      val uri = try {
+        RecordingSaver.moveToGallery(applicationContext, f)?.also { u ->
+          lastRecording = Highlights.Recording(u, start, end); rememberRecording(u, start, end)
+        }
+      } finally { savingRecording = false }
       runOnUiThread {
         toast(if (uri != null) "Vídeo guardado en Películas/VoleyCam" else "El vídeo se guardará al volver a abrir la app")
         val n = overlayState?.marks?.count { it.ts in start..end } ?: 0
@@ -1365,13 +1380,22 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         if (wantLive) stopLive()
         if (stream?.isRecording == true) stopRecord()
         if (!wasRec) { finishStep("stop", "ok", if (before == null) "Sin grabación" else ""); return }
-        // Espera a que la grabación quede guardada en la galería
+        // Espera a que la grabación quede guardada en la galería. Copiar un partido largo
+        // (varios GB) tarda más de 20 s: mientras se esté copiando, se sigue esperando.
         var tries = 0
+        var copying = 0
         val check = object : Runnable {
           override fun run() {
-            if (lastRecording !== before) finishStep("stop", "ok")
-            else if (++tries > 40) finishStep("stop", "err", "La grabación no terminó de guardarse")
-            else ui.postDelayed(this, 500)
+            when {
+              lastRecording !== before -> finishStep("stop", "ok")
+              savingRecording && ++copying < 1800 -> {   // hasta 15 min copiando
+                if (copying == 1) { finishSteps["stop"] = "run" to "Guardando la grabación en la galería…"; publishFinish() }
+                ui.postDelayed(this, 500)
+              }
+              savingRecording -> finishStep("stop", "err", "La grabación tarda demasiado en guardarse")
+              copying > 0 || ++tries > 40 -> finishStep("stop", "err", "No se pudo guardar la grabación en la galería")
+              else -> ui.postDelayed(this, 500)
+            }
           }
         }
         ui.postDelayed(check, 500)

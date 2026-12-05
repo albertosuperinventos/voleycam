@@ -66,6 +66,9 @@
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
+    <!-- Muestra u oculta la columna de jugadas (oculta por defecto: se maneja desde el móvil mando) -->
+    <TextView android:id="@+id/btnMarksToggle" style="@style/CamBtn" android:layout_width="26dp" android:layout_height="64dp" android:layout_marginTop="0dp" android:layout_marginEnd="6dp" android:textSize="11sp" android:text="⭐" />
+
     <LinearLayout
       android:id="@+id/marksCol"
       android:layout_width="wrap_content"
