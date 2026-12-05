@@ -321,3 +321,5 @@ Falta después: resúmenes por jugadora con las jugadas 👪 de las familias (id
 - Pedido 29/11 (para la próxima «compila»):
   · Cámara en negro al volver de vertical a horizontal (2 veces): no parar la cámara al girar a vertical (solo reajustar tamaño al volver), reintentar si no arranca, ignorar giros dobles seguidos. Mientras: apagar/encender pantalla o ⟲ dos veces.
   · Compartir desde el móvil secundario (sin WhatsApp): botón «QR para enviarlo desde otro móvil» con enlace wa.me/?text=mensaje → se escanea con el móvil principal y abre WhatsApp con el mensaje listo.
+- Rama app-1.9.6 (5/12, para la próxima «compila»): columna de jugadas del emisor OCULTA por defecto con botón ⭐‹ / › a su izquierda (se recuerda); Terminar partido espera a que termine la copia de la grabación a la galería («Guardando la grabación…», hasta 15 min) en vez de fallar a los 20 s con «La grabación no terminó de guardarse» (pasó en los dos últimos directos).
+- Investigar (5/12): la grabación completa de la galería sale SIN AUDIO (micro no silenciado). Falta saber si el directo de YouTube y los resúmenes sí tienen sonido.
