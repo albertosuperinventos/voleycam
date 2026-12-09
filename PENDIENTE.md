@@ -323,3 +323,18 @@ Falta después: resúmenes por jugadora con las jugadas 👪 de las familias (id
   · Compartir desde el móvil secundario (sin WhatsApp): botón «QR para enviarlo desde otro móvil» con enlace wa.me/?text=mensaje → se escanea con el móvil principal y abre WhatsApp con el mensaje listo.
 - Rama app-1.9.6 (5/12, para la próxima «compila»): columna de jugadas del emisor OCULTA por defecto con botón ⭐‹ / › a su izquierda (se recuerda); Terminar partido espera a que termine la copia de la grabación a la galería («Guardando la grabación…», hasta 15 min) en vez de fallar a los 20 s con «La grabación no terminó de guardarse» (pasó en los dos últimos directos).
 - Investigar (5/12): la grabación completa de la galería sale SIN AUDIO (micro no silenciado). Falta saber si el directo de YouTube y los resúmenes sí tienen sonido.
+
+## VERSIÓN PARA CLIENTES (decidido 9/12) — primera prueba con un amigo, sin compilar
+Objetivo: dejar ya montada la versión vendible (fases A y B) y probarla con un amigo (voleibol, canal de YouTube propio, 2 móviles cámara + mando, quizá Estudio). Sin nombres del amigo ni de su club en el repo.
+Orden de trabajo: 1 → 2 → 3 → 4-5 → 6 → 7. La APK se le da cuando funcione hasta el paso 5.
+1. Repos: código de app y Estudio a repo PRIVADO (compilación y releases allí); repo público solo con docs/ (mando, directo, invitado) y descargas, para no romper los enlaces de las familias.
+2. Dos versiones del mismo código (product flavors): «VoleyCam Albert» (la actual: Tomares, Carmen, @bertoni1313, SIN licencia, sin cambios) y «VoleyCam» clientes (en blanco). Instalables a la vez.
+3. Asistente de primera vez (solo clientes): licencia → club, escudo y colores → deporte → equipos/categorías → iniciar sesión con su Google (YouTube) → nombre del 💜 o desactivado. Todo editable luego en Ajustes. La guía PDF queda como manual de uso.
+4. Activación automática: el club mete su código → se registra el móvil (límite 2 por licencia) → el servidor (Cloud Functions) devuelve clave firmada (Ed25519) ligada al móvil. Licencia del amigo: 1 AÑO. Funciona hasta 7 días sin comprobar con el servidor; se renueva sola con internet. Sin licencia válida no arranca.
+5. Reglas de Firebase: solo móviles con licencia en vigor escriben en su canal. Ofuscar la APK (R8).
+6. Panel web de administración (solo Albert): clubes, licencias, caducidad, móviles, revocar y liberar dispositivo.
+7. Estudio: misma licencia del club y conexión al proyecto de clientes.
+- Servidores: proyecto NUEVO de Firebase/Google Cloud para clientes, en la cuenta de Albert (Superinventos). El actual no se toca.
+- YouTube: OAuth en modo prueba (añadir el Gmail del amigo como usuario de prueba; la sesión caduca cada 7 días hasta verificar).
+- Tareas de Albert (se le guía cuando llegue): crear proyecto Firebase y activar plan Blaze (aviso de gasto a 1 €), crear repo privado, pantalla OAuth en Google Cloud + usuario de prueba.
+- Para cuando haya clientes que paguen: verificación de Google (política de privacidad en superinventos.com, vídeo demo; se puede pedir en paralelo), Google Play + Play Integrity/App Check, cobros (factura/transferencia y renovación a mano desde el panel; Stripe opcional), contratos y RGPD (encargado del tratamiento, datos de menores).
