@@ -184,7 +184,7 @@ data class OverlayState(
         } ?: emptyList(),
         hlBefore = o.optJSONObject("hl")?.optInt("before", 10) ?: 10,
         hlAfter = o.optJSONObject("hl")?.optInt("after", 3) ?: 3,
-        hlName = o.optJSONObject("hl")?.optString("name", "Carmen")?.ifBlank { "Carmen" } ?: "Carmen",
+        hlName = o.optJSONObject("hl")?.optString("name", BuildConfig.DEFAULT_PLAYER)?.ifBlank { BuildConfig.DEFAULT_PLAYER } ?: BuildConfig.DEFAULT_PLAYER,
         replaySlow = o.optJSONObject("hl")?.optBoolean("slow") ?: false,
         blockBefore = o.optJSONObject("hl")?.optInt("bb", 5) ?: 5,
         blockAfter = o.optJSONObject("hl")?.optInt("ba", 2) ?: 2,

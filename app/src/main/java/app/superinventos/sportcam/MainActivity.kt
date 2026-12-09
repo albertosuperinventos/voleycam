@@ -994,7 +994,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
 
   /* ======================= Resumen de jugadas ======================= */
 
-  private val playerName get() = overlayState?.playerName ?: "Carmen"
+  private val playerName get() = overlayState?.playerName ?: BuildConfig.DEFAULT_PLAYER
   /** Último vídeo creado de cada tipo de resumen (para compartir). */
   private val lastUris = LinkedHashMap<String, Uri>()
 
@@ -1951,7 +1951,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
       ui.post {
         val st = overlayState
         startActivity(Intent(this@MainActivity, VideoHighlightsActivity::class.java)
-          .putExtra("playerName", overlayState?.hlName ?: "Carmen").putExtra("serverOffset", overlayState?.serverOffset ?: 0L).putExtra("matches", st?.savedMatchesJson ?: "[]")
+          .putExtra("playerName", overlayState?.hlName ?: BuildConfig.DEFAULT_PLAYER).putExtra("serverOffset", overlayState?.serverOffset ?: 0L).putExtra("matches", st?.savedMatchesJson ?: "[]")
           .putExtra("before", st?.hlBefore ?: 10)
           .putExtra("after", st?.hlAfter ?: 3))
       }

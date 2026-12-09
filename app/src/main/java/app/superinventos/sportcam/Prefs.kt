@@ -125,7 +125,7 @@ class Prefs(context: Context) {
   }
 
   companion object {
-    const val DEFAULT_REMOTE = "https://albertosuperinventos.github.io/voleycam/"
+    val DEFAULT_REMOTE: String = BuildConfig.REMOTE_URL
     const val PLATFORM_YOUTUBE = "youtube"
     const val PLATFORM_FACEBOOK = "facebook"
     const val PLATFORM_CUSTOM = "custom"

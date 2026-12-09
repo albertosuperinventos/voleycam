@@ -14,6 +14,33 @@ android {
     versionName = "1.9.5"
   }
 
+  buildFeatures {
+    buildConfig = true
+  }
+
+  // Dos versiones del mismo código:
+  //  - albert: la de siempre (mismo applicationId, se instala encima), sin licencia.
+  //  - clientes: en blanco, otro applicationId (se puede tener instalada a la vez).
+  flavorDimensions += "edicion"
+  productFlavors {
+    create("albert") {
+      dimension = "edicion"
+      resValue("string", "app_name", "VoleyCam Albert")
+      buildConfigField("String", "EDITION", "\"albert\"")
+      buildConfigField("String", "DEFAULT_PLAYER", "\"Carmen\"")
+      buildConfigField("String", "REMOTE_URL", "\"https://albertosuperinventos.github.io/voleycam/\"")
+    }
+    create("clientes") {
+      dimension = "edicion"
+      applicationId = "app.superinventos.voleycam"
+      resValue("string", "app_name", "VoleyCam")
+      buildConfigField("String", "EDITION", "\"clientes\"")
+      buildConfigField("String", "DEFAULT_PLAYER", "\"Jugadora\"")
+      // Web del mando para clientes: pendiente (Firebase Hosting del proyecto de clientes).
+      buildConfigField("String", "REMOTE_URL", "\"\"")
+    }
+  }
+
   signingConfigs {
     // Clave fija para que cada APK nuevo se instale encima del anterior sin desinstalar.
     create("sportcam") {

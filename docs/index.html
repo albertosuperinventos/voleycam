@@ -188,6 +188,8 @@ body.compact main{padding:8px;gap:6px}
 'use strict';
 /* ================= Arranque ================= */
 const $app = document.getElementById('app');
+const ED = window.VOLEYCAM_EDITION || {};   // edición de clientes (config.js); vacío = la de siempre
+const ED_PLAYER = ED.player || 'Carmen';
 const hash = new URLSearchParams(location.hash.slice(1));
 const IS_NATIVE = hash.get('native') === '1' && !!window.SportCamNative;
 if (IS_NATIVE) document.body.classList.add('native');
@@ -517,7 +519,7 @@ function start() {
     const teamSel = `<option value="">Equipo local</option>` + Object.entries(teams).map(([id, t]) => `<option value="${id}" ${squad.team === id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
     return `<div class="card">
       <div class="grid2"><div><label style="margin-top:0">Equipo</label><select id="sqTeam">${teamSel}</select></div>
-        <div><label style="margin-top:0">Lema (opcional)</label><input id="sqTag" maxlength="24" placeholder="#VAMOSTOMARES" value="${esc(squad.tag || '')}"></div></div>
+        <div><label style="margin-top:0">Lema (opcional)</label><input id="sqTag" maxlength="24" placeholder="${esc(ED.phTag || '#VAMOSTOMARES')}" value="${esc(squad.tag || '')}"></div></div>
       <div style="margin-top:8px">${list.map(([id, p]) => `<div class="optrow" style="padding:6px 0">
         <label style="margin:0;display:flex;gap:10px;align-items:center;flex:1;font-weight:600;color:var(--text)"><input type="checkbox" data-sq="${id}" ${sel[id] ? 'checked' : ''} style="width:22px;height:22px">${esc(p.nombre || '')}<span class="muted small">${esc(p.pos || '')}</span></label>
         <input type="number" data-sqnum="${id}" value="${esc(String(squadNum(id) ?? ''))}" title="Dorsal con este equipo (se recuerda)" style="width:64px" ${sel[id] ? '' : 'disabled'}></div>`).join('')}</div>
@@ -547,7 +549,7 @@ function start() {
   }
 
   /* ---------- Compartir el canal y el directo ---------- */
-  const DEFAULT_CHANNEL = 'https://youtube.com/@bertoni1313';
+  const DEFAULT_CHANNEL = ED.channel !== undefined ? ED.channel : 'https://youtube.com/@bertoni1313';
   const DEFAULT_CHAT = '¡Bienvenidos al directo! 🏐 Si os gusta, suscribíos al canal para no perderos ningún partido 🔔';
   const channelUrl = () => String(share.channel || DEFAULT_CHANNEL).trim().replace(/\/+$/, '');
   const chatMsg = () => String(share.chatMsg || '').trim() || DEFAULT_CHAT;
@@ -562,7 +564,7 @@ function start() {
     const match = (h === 'LOCAL' && a === 'VISITANTE') ? 'el partido' : `${h} – ${a}`;
     const first = w.video ? (w.live ? `🔴 Ahora en directo ${match}: ${w.url}` : `📅 Aquí podrás ver ${match}: ${w.url}`)
                           : `🏐 Mira ${match} en directo: ${w.url}`;
-    return first + (directoOn() ? `\n📊 Marcador en directo: ${directoUrl()}` : '') + `\n🔔 Sigue el canal: ${channelUrl()}`;
+    return first + (directoOn() ? `\n📊 Marcador en directo: ${directoUrl()}` : '') + (channelUrl() ? `\n🔔 Sigue el canal: ${channelUrl()}` : '');
   }
   function openUrl(u) {
     if (IS_NATIVE && window.SportCamNative.openUrl) { try { window.SportCamNative.openUrl(u); return; } catch (e) {} }
@@ -664,7 +666,7 @@ function start() {
     return `${prefix || 'Jugada'} · ${L.clock.period} ${SC.fmtClock(SC.clockDisplayMs(L.clock, now()))} · ${sc}`;
   }
   const isFootball = () => live.sport === 'football';
-  const hlName = () => isFootball() ? ((live.hl.fname || 'Jugador').trim() || 'Jugador') : ((live.hl.name || 'Carmen').trim() || 'Carmen');
+  const hlName = () => isFootball() ? ((live.hl.fname || 'Jugador').trim() || 'Jugador') : ((live.hl.name || ED_PLAYER).trim() || ED_PLAYER);
   /* Tipos de jugada. Una jugada puede tener varias etiquetas: se guardan en kind separadas por "+".
      Voleibol: ⭐ 💜 🧱 🛡 · Fútbol: ⭐ 💜 ⚽ 🟨. Extras: larga (⏱ inicio-fin), anulado, local / visit (de quién es el gol). */
   const tagOrder = () => isFootball() ? ['jugada', 'carmen', 'gol', 'tarjeta'] : ['jugada', 'carmen', 'bloqueo', 'recepcion'];
@@ -1503,9 +1505,9 @@ function start() {
           <div class="preview-logo" id="logoPrev" style="${logo ? `background-image:url('${logo}')` : ''}"></div>
           <div class="grid2" style="flex:1"><button data-act="logoPick">Elegir logo</button><button class="ghost" data-act="logoClear">Quitar</button></div>
         </div>
-        <label>Nombre</label><input id="tName" value="${esc(t.name)}" placeholder="CV Tomares">
+        <label>Nombre</label><input id="tName" value="${esc(t.name)}" placeholder="${esc(ED.phClub || 'CV Tomares')}">
         <div class="grid2">
-          <div><label>Nombre en el marcador</label><input id="tShort" maxlength="14" value="${esc(t.short)}" placeholder="TOMARES" style="text-transform:uppercase"></div>
+          <div><label>Nombre en el marcador</label><input id="tShort" maxlength="14" value="${esc(t.short)}" placeholder="${esc(ED.phShort || 'TOMARES')}" style="text-transform:uppercase"></div>
           <div><label>Color</label><input id="tColor" type="color" value="${esc(t.color || '#1e6bff')}"></div>
         </div>
         <div class="row" style="margin-top:14px"><button class="ghost" data-act="teamCancel">Cancelar</button><button class="primary" data-act="teamSave">Guardar</button></div>
@@ -1724,7 +1726,7 @@ function start() {
     [['hlBB', 'bb', 1], ['hlBA', 'ba', 0], ['hlRB', 'rb', 1], ['hlRA', 'ra', 0], ['hlFB', 'fb', 1], ['hlFA', 'fa', 0],
      ['hlGB', 'gb', 1], ['hlGA', 'ga', 0], ['hlTB', 'tb', 1], ['hlTA', 'ta', 0]].forEach(([id, k, min]) =>
       on(id, 'change', e => setField('hl/' + k, Math.min(60, Math.max(min, +e.target.value || 0)))));
-    on('hlName', 'change', e => isFootball() ? setField('hl/fname', e.target.value.trim() || 'Jugador') : setField('hl/name', e.target.value.trim() || 'Carmen'));
+    on('hlName', 'change', e => isFootball() ? setField('hl/fname', e.target.value.trim() || 'Jugador') : setField('hl/name', e.target.value.trim() || ED_PLAYER));
     on('hlAfter', 'change', e => setField('hl/after', Math.min(30, Math.max(0, +e.target.value || 0))));
     m.querySelectorAll('[data-pan]').forEach(el => {
       el.addEventListener('pointerdown', e => { e.preventDefault(); if (!el.disabled) { try { el.setPointerCapture(e.pointerId); } catch (x) {} panHold(el, el.dataset.pan); } });

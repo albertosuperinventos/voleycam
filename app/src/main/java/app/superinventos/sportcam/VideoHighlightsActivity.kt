@@ -202,7 +202,7 @@ class VideoHighlightsActivity : AppCompatActivity() {
         val ms0 = m.getJSONArray("marks")
         val nPlayer = (0 until ms0.length()).count { ms0.getJSONObject(it).optString("kind").split("+").contains("carmen") }
         if (nPlayer == 0) { applyMarks(m, null); return@setItems }
-        val name = intent.getStringExtra("playerName") ?: "Carmen"
+        val name = intent.getStringExtra("playerName") ?: BuildConfig.DEFAULT_PLAYER
         AlertDialog.Builder(this)
           .setTitle("¿Qué jugadas?")
           .setItems(arrayOf("⭐ Las del partido (${ms0.length() - nPlayer})", "💜 Las de $name ($nPlayer)", "Todas (${ms0.length()})")) { _, k ->
