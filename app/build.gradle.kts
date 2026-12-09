@@ -16,6 +16,7 @@ android {
 
   buildFeatures {
     buildConfig = true
+    resValues = true
   }
 
   // Dos versiones del mismo código:
