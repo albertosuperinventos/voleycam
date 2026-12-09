@@ -25,6 +25,13 @@ jobs:
           ./gradlew assembleRelease --stacktrace 2>&1 | tee build.log
           cp app/build/outputs/apk/albert/release/app-albert-release.apk VoleyCam-Albert-prueba.apk
           cp app/build/outputs/apk/clientes/release/app-clientes-release.apk VoleyCam-Clientes-prueba.apk
+      - name: Comprobar que cada versión lleva su configuración
+        run: |
+          unzip -p VoleyCam-Clientes-prueba.apk assets/config.js | grep -q "VOLEYCAM_EDITION"
+          unzip -p VoleyCam-Clientes-prueba.apk assets/presets.js | grep -q "SPORTCAM_PRESETS = {};"
+          unzip -p VoleyCam-Albert-prueba.apk assets/config.js | grep -q "voleycam-6d692"
+          ! unzip -p VoleyCam-Albert-prueba.apk assets/config.js | grep -q "VOLEYCAM_EDITION"
+          echo "OK: clientes con config propia, albert con la de siempre"
       - name: Registro si falla
         if: failure()
         uses: actions/upload-artifact@v4
