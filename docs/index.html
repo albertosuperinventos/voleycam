@@ -1335,7 +1335,7 @@ function start() {
     return { ts: now(), sport: live.sport, home: tv('h'), away: tv('a'), score: live.score, sets: live.sets, setNo: live.setNo,
       history: live.history || [], finished: !!live.finished || !!final, pre: !!(live.brk && live.brk.show && live.brk.kind === 'pre'),
       info: { comp: live.info.comp || '', cat: live.info.cat || '', venue: live.info.venue || '' },
-      clock: football ? live.clock : null, events, yt: fresh && status.connected && !live.finished && !final && status.ytVideoId ? status.ytVideoId : '', channel: channelUrl() };
+      clock: football ? live.clock : null, events, yt: fresh && status.connected && !live.finished && !final && status.ytVideoId ? status.ytVideoId : '', channel: channelUrl(), brand: ED.name === 'clientes' };
   }
   /* Se escribe en pub/<código> (los padres solo pueden leer). Las reglas solo dejan escribir si en la misma
      escritura se guarda en proof/<código> la clave del mando (zona que nadie puede leer) con la hora del servidor. */

@@ -142,6 +142,7 @@ data class OverlayState(
           if (logo.isNotBlank() || full.isNotBlank()) sponsors += Sponsor(logo, sp.optString("text"), full)
         }
       }
+      Brand.sponsor?.let { sponsors += it }   // versión de clientes: Superinventos siempre entre los patrocinadores
       val full = o.optJSONObject("spFullItem")?.let { Sponsor(it.optString("logo"), it.optString("text"), it.optString("full")) }?.takeIf { it.logo.isNotBlank() || it.full.isNotBlank() }
       val pos = board.optString("pos", "tl").takeIf { it in setOf("tl", "tr", "bl", "br") } ?: "tl"
       return OverlayState(
