@@ -1,10 +1,10 @@
-name: Prueba de compilación (rama clientes)
+name: Prueba de compilación (ramas sin compilar)
 
 # Solo comprueba que compila y deja las APK como descarga en la ejecución.
 # NO publica en Releases ni toca main.
 on:
   push:
-    branches: [clientes]
+    branches: [clientes, 'app-*']
     paths-ignore: ['estudio/**', '.github/workflows/estudio.yml', 'PENDIENTE.md']
   workflow_dispatch:
 
