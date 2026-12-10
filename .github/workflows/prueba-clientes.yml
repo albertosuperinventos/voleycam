@@ -28,7 +28,7 @@ jobs:
       - name: Comprobar que cada versión lleva su configuración
         run: |
           unzip -p VoleyCam-Clientes-prueba.apk assets/config.js | grep -q "VOLEYCAM_EDITION"
-          unzip -p VoleyCam-Clientes-prueba.apk assets/presets.js | grep -q "SPORTCAM_PRESETS = {};"
+          unzip -p VoleyCam-Clientes-prueba.apk assets/presets.js | grep -q "Primera Andaluza Femenina"
           unzip -p VoleyCam-Albert-prueba.apk assets/config.js | grep -q "voleycam-6d692"
           ! unzip -p VoleyCam-Albert-prueba.apk assets/config.js | grep -q "VOLEYCAM_EDITION"
           echo "OK: clientes con config propia, albert con la de siempre"

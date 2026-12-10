@@ -1985,9 +1985,11 @@ function start() {
         let n = 0;
         for (const p of list) {
           let logo = '';
-          try { logo = await fileToLogo(await (await fetch(p.logo)).blob(), 300); } catch (e) {}
-          const data = { name: p.name, short: p.short, color: p.color, logo };
+          if (p.logo) { try { logo = await fileToLogo(await (await fetch(p.logo)).blob(), 300); } catch (e) {} }
           const found = Object.entries(teams).find(([, t]) => (t.name || '').toLowerCase() === p.name.toLowerCase());
+          // Si el preset no trae escudo o color, se conserva el que ya tenga el equipo.
+          const prev = found ? found[1] : {};
+          const data = { name: p.name, short: p.short, color: p.color || prev.color || '#555555', logo: logo || prev.logo || '' };
           if (found) await teamsRef.child(found[0]).set(data); else await teamsRef.push(data);
           n++;
         }
