@@ -571,7 +571,8 @@ function start() {
   let nativeTimer = null;
   function teamView(id, fallback) {
     const t = teams[id] || {};
-    return { name: t.name || fallback, short: t.short || fallback,
+    // Sin «nombre en el marcador» se usa el nombre (en mayúsculas, 14 letras) en vez de LOCAL/VISITANTE
+    return { name: t.name || fallback, short: t.short || (t.name ? String(t.name).toUpperCase().slice(0, 14) : fallback),
              color: t.color || (fallback === 'LOCAL' ? '#1e6bff' : '#ff3b3b'), logo: t.logo || '' };
   }
   function pushNative() {
