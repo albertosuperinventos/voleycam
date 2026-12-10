@@ -24,6 +24,7 @@ Léelo entero antes de hacer nada. La lista de tareas está en PENDIENTE.md (est
 - No usar logos de competidores (Prism, KeepScore…) en anuncios.
 
 ## Estado reciente
+- 1.9.6 (10/12): dos versiones Albert/clientes, Liga FAVoley, publicidad Superinventos en clientes.
 - 1.9.3: Terminar partido no sale de la app; 📤 Enviar por WhatsApp solo desde el mando de la app (emisor); mando de la app en vertical para preparar.
 - 1.9.4: 📅 Próximos partidos (guardar/cargar datos de cada partido; elige su emisión YouTube en la app).
 - 1.9.5: al cargar, convocatoria del equipo que juega; la lista muestra «Conv.: equipo · n».
