@@ -32,6 +32,13 @@ a.yt{display:block;margin-top:16px;background:#ff0033;border-radius:12px;padding
 .sp{margin-top:16px;background:#fff;border-radius:14px;padding:10px 14px 14px;text-align:center;min-height:0}.sp:empty{display:none}
 .sp .spl{color:#5e6e85;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px}
 .sp img{width:100%;height:auto;max-height:300px;object-fit:contain;border-radius:8px}
+/* Próximo partido (Liga FAVoley) */
+.nx{margin-top:16px;background:#fff;border-radius:14px;padding:12px 14px;text-align:center;color:#1b2a44}
+.nx .nxl{color:#5e6e85;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px}
+.nx .nxt{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:15px}
+.nx .nxt div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.nx img{width:52px;height:52px;object-fit:contain}.nx .vs{flex:0 0 auto;color:#8a97ad;font-size:13px}
+.nx .nxw{margin-top:8px;color:#3c4a5e;font-size:13px;font-weight:600}
 /* Versión de clientes: tira fija de Superinventos abajo */
 .brandbar{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 12px calc(6px + env(safe-area-inset-bottom));background:#fff;border-top:3px solid #c8102e;color:#7a0d2b;font-weight:800;font-size:14px;text-decoration:none;z-index:9}
 .brandbar img{height:34px;width:auto}.brandbar small{display:block;color:#3c4a5e;font-weight:600;font-size:12px}
@@ -122,6 +129,15 @@ body.hasbrand{padding-bottom:64px}
     }
     if (v.yt && /^[\w-]{6,20}$/.test(v.yt)) h += `<a class="yt" href="https://youtu.be/${v.yt}" target="_blank" rel="noopener">▶ Ver el vídeo en YouTube</a>`;
     else if (!v.finished && v.channel && /^https:\/\/(www\.)?youtube\.com\//.test(v.channel)) h += `<a class="yt" href="${esc(v.channel)}/live" target="_blank" rel="noopener">▶ Ver el directo en YouTube</a>`;
+    const nx = data.next;
+    if (nx && nx.home && nx.away) {
+      const tc = n => esc(String(n || '').toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()));
+      const im = src => /^data:image\/(png|jpe?g|webp);base64,/i.test(String(src || '')) ? `<img src="${esc(src)}" alt="">` : '';
+      const when = nx.date ? new Date(nx.date + 'T' + (nx.time || '00:00')).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) + (nx.time ? ' · ' + esc(nx.time) : '') : '';
+      h += `<div class="nx"><div class="nxl">Próximo partido · Jornada ${esc(nx.j)}</div>
+        <div class="nxt"><div>${im(nx.home.logo)}<span>${tc(nx.home.name)}</span></div><span class="vs">vs</span><div>${im(nx.away.logo)}<span>${tc(nx.away.name)}</span></div></div>
+        ${when || nx.venue ? `<div class="nxw">${when}${when && nx.venue ? '<br>' : ''}${tc(nx.venue)}</div>` : ''}</div>`;
+    }
     h += `<div id="sp" class="sp"></div><div class="foot">Se actualiza solo · solo lectura</div>`;
     if (v.brand) h += `<a class="brandbar" href="https://www.superinventos.com" target="_blank" rel="noopener"><img src="brand/superinventos-logo.png" alt="Superinventos"><span>www.superinventos.com<small>WhatsApp 672 182 492</small></span></a>`;
     document.body.classList.toggle('hasbrand', !!v.brand);

@@ -1902,6 +1902,41 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
   }
 
   inner class Bridge {
+    /** Liga FAVoley: lee páginas de favoley.net (la web no permite leerlas desde el mando por CORS).
+     *  Solo favoley.net. Con image=true devuelve el escudo reducido como data URL. Respuesta en scFv(id, ok, datos). */
+    @JavascriptInterface
+    fun fvGet(reqId: String, url: String, image: Boolean) {
+      Thread {
+        var ok = false
+        var out: String
+        try {
+          val u = java.net.URL(url)
+          if (u.protocol != "https" || (u.host != "favoley.net" && u.host != "www.favoley.net")) throw Exception("Solo favoley.net")
+          val c = u.openConnection() as java.net.HttpURLConnection
+          c.connectTimeout = 10000; c.readTimeout = 20000
+          c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) VoleyCam")
+          val code = c.responseCode
+          if (code !in 200..299) throw Exception("HTTP $code")
+          val bytes = c.inputStream.use { it.readBytes() }
+          out = if (image) fvLogo(bytes) else String(bytes, Charsets.UTF_8)
+          ok = true
+        } catch (e: Exception) { out = e.message ?: "error" }
+        val js = "window.scFv && scFv(" + JSONObject.quote(reqId) + "," + ok + "," + JSONObject.quote(out) + ")"
+        ui.post { web.evaluateJavascript(js, null) }
+      }.start()
+    }
+
+    private fun fvLogo(bytes: ByteArray): String {
+      val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw Exception("Imagen no válida")
+      val max = 300f
+      val sc = minOf(1f, max / maxOf(src.width, src.height))
+      val bmp = if (sc < 1f) android.graphics.Bitmap.createScaledBitmap(src, (src.width * sc).toInt().coerceAtLeast(1), (src.height * sc).toInt().coerceAtLeast(1), true) else src
+      val png = bmp.hasAlpha()
+      val bos = java.io.ByteArrayOutputStream()
+      bmp.compress(if (png) android.graphics.Bitmap.CompressFormat.PNG else android.graphics.Bitmap.CompressFormat.JPEG, 88, bos)
+      return "data:image/" + (if (png) "png" else "jpeg") + ";base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)
+    }
+
     @JavascriptInterface
     fun changeChannel() {
       ui.post { ChannelPicker.show(this@MainActivity, prefs) { loadWeb() } }

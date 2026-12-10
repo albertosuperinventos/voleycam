@@ -291,6 +291,160 @@ function start() {
     if (has(p.awayId)) return p.awayId;
     return p.squadTeam || '';
   }
+  /* ---------- 🏆 Liga FAVoley (favoley.net): clasificación, calendario y escudos ----------
+     La app de la cámara lee favoley.net (la web no deja leerla desde el navegador) y lo guarda en liga/;
+     el mando, el segundo móvil y la web de familias leen de ahí. Nunca borra equipos ni escudos existentes. */
+  const ligaRef = base.child('liga');
+  let liga = {}, ligaJ = 0, ligaBusy = '';
+  ligaRef.on('value', s => { liga = s.val() || {}; if (tab === 'partido' && !compact) render(); publishDirectoSoon(); });
+  const fvPending = {}; let fvSeq = 0;
+  window.scFv = (id, ok, data) => { const p = fvPending[id]; if (!p) return; delete fvPending[id]; ok ? p.res(data) : p.rej(new Error(data)); };
+  function fvGet(url, image) {
+    if (!IS_NATIVE || !window.SportCamNative.fvGet) return Promise.reject(new Error('Solo desde la app de la cámara'));
+    return new Promise((res, rej) => {
+      const id = 'fv' + (++fvSeq); fvPending[id] = { res, rej };
+      setTimeout(() => { if (fvPending[id]) { delete fvPending[id]; rej(new Error('Sin respuesta de favoley.net')); } }, 30000);
+      window.SportCamNative.fvGet(id, url, !!image);
+    });
+  }
+  const FV = 'https://favoley.net/publico/';
+  function fvParseLink(u) {
+    try { const q = new URL(String(u).trim()).searchParams; const id = q.get('id'), g = q.get('grupo'), f = q.get('fase');
+      return /favoley\.net$/.test(new URL(String(u).trim()).hostname) && id && g && f ? { id, g, f } : null; } catch (e) { return null; }
+  }
+  const fvUrl = (c, vista, j) => `${FV}seccion.php?seccion=competicion&id=${encodeURIComponent(c.id)}&vista=${vista}&grupo=${encodeURIComponent(c.g)}&fase=${encodeURIComponent(c.f)}${j ? '&jornada=' + j : ''}`;
+  const fvKey = n => String(n || '').trim().toUpperCase().replace(/[.#$/\[\]]/g, '_');
+  const fvTxt = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
+  const fvDoc = h => new DOMParser().parseFromString(h, 'text/html');
+  function fvParseTable(h) {
+    const d = fvDoc(h), t = d.querySelector('table.portal-clasificacion-tabla') || d.querySelector('table');
+    if (!t) throw new Error('No encuentro la clasificación');
+    const heads = [...t.querySelectorAll('thead th')].map(fvTxt);
+    const col = k => heads.indexOf(k);
+    return [...t.querySelectorAll('tbody tr')].map(tr => {
+      const td = [...tr.children].map(fvTxt), g = k => (col(k) >= 0 ? td[col(k)] : '');
+      return { pos: +td[0] || 0, name: td[1] || '', pts: g('Pts'), pj: g('PJ'), pg: g('PG'), pp: g('PP'), sf: g('SF'), sc: g('SC') };
+    }).filter(r => r.name);
+  }
+  function fvParseCal(h) {
+    const d = fvDoc(h);
+    const opts = [...d.querySelectorAll('#portalJornadaSelect option')];
+    const jornadas = opts.map(o => { const m = /jornada=(\d+)/.exec(o.getAttribute('value') || ''); return m ? { n: +m[1], label: fvTxt(o) } : null; }).filter(Boolean);
+    const sel = opts.find(o => o.hasAttribute('selected')); const cm = sel && /jornada=(\d+)/.exec(sel.getAttribute('value') || '');
+    const abs = src => src ? new URL(src, FV).href : '';
+    const matches = [...d.querySelectorAll('.portal-comp-partido')].map(b => {
+      const eq = [...b.querySelectorAll('.portal-comp-partido-equipo')];
+      const side = e => { const sc = fvTxt(e && e.querySelector('strong')); return { name: fvTxt(e && e.querySelector('b')), logo: abs(e && e.querySelector('img') && e.querySelector('img').getAttribute('src')), sets: /^\d+$/.test(sc) ? +sc : null }; };
+      const prog = b.querySelector('.portal-comp-partido-programacion');
+      const wt = [...(prog ? prog.querySelectorAll('span') : [])].map(fvTxt).find(x => /\d{2}-\d{2}-\d{4}/.test(x)) || '';
+      const m = /(\d{2})-(\d{2})-(\d{4})(?:\D+(\d{1,2}):(\d{2}))?/.exec(wt);
+      const h0 = side(eq[0]), a0 = side(eq[1]);
+      return { id: b.getAttribute('data-id-partido') || '', estado: fvTxt(b.querySelector('.portal-comp-partido-head em')),
+        fin: !!b.querySelector('.estado-finalizado'), date: m ? `${m[3]}-${m[2]}-${m[1]}` : '', time: m && m[4] ? `${m[4].padStart(2, '0')}:${m[5]}` : '',
+        venue: fvTxt(prog && prog.querySelector('small')), home: h0, away: a0 };
+    }).filter(x => x.home.name && x.away.name);
+    return { jornadas, cur: cm ? +cm[1] : 0, matches };
+  }
+  async function ligaRefresh() {
+    const c = liga.cfg; if (!c) return;
+    if (ligaBusy) return; ligaBusy = 'Leyendo favoley.net…'; render();
+    try {
+      const clasHtml = await fvGet(fvUrl(c, 'clasificacion'));
+      const table = fvParseTable(clasHtml);
+      const first = fvParseCal(await fvGet(fvUrl(c, 'calendario')));
+      const matches = {}; const logoSrc = {};
+      const take = (n, list) => { matches[n] = list.map(m => { [m.home, m.away].forEach(t => { if (t.logo) logoSrc[fvKey(t.name)] = t.logo; }); return { id: m.id, estado: m.estado, fin: m.fin, date: m.date, time: m.time, venue: m.venue, home: { name: m.home.name, sets: m.home.sets }, away: { name: m.away.name, sets: m.away.sets } }; }); };
+      if (first.cur) take(first.cur, first.matches);
+      let i = 0;
+      for (const j of first.jornadas) {
+        if (matches[j.n]) continue;
+        ligaBusy = `Leyendo jornada ${j.n} de ${first.jornadas.length}…`; if (++i % 3 === 0) render();
+        try { take(j.n, fvParseCal(await fvGet(fvUrl(c, 'calendario', j.n))).matches); } catch (e) {}
+      }
+      // Escudos: solo los que aún no están guardados
+      const logos = Object.assign({}, liga.logos || {});
+      for (const [k, src] of Object.entries(logoSrc)) {
+        if (logos[k]) continue;
+        ligaBusy = 'Descargando escudos…'; render();
+        try { logos[k] = await fvGet(src, true); } catch (e) {}
+      }
+      const comp = titleCase((fvDoc(clasHtml).title || '').replace(/^.*?-\s*/, '').trim());
+      await ligaRef.update({ data: { at: Date.now(), comp, table, jornadas: first.jornadas, cur: first.cur || 0, matches }, logos });
+      toast('Liga actualizada');
+    } catch (e) { toast('No se pudo leer favoley.net: ' + e.message); }
+    finally { ligaBusy = ''; render(); }
+  }
+  const ligaLogo = n => (liga.logos || {})[fvKey(n)] || '';
+  const titleCase = n => String(n).toLowerCase().replace(/(^|[\s\-'(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
+    .replace(/\b(Cv|Cd|Cdu|Cdv|Ad|Ud|Vc|1af|C\.v\.|C\.d\.)\b/g, x => x.toUpperCase())
+    .replace(/ (De|Del|La|Las|Los|El|Y) /g, x => x.toLowerCase()).replace(/\bCvsa\b/g, 'CVSA');
+  function shortName(n) {
+    const stop = new Set(['CV', 'C.V.', 'CLUB', 'VOLEIBOL', 'CD', 'C.D.', 'CDU', 'CDV', 'AD', 'A.D.', 'UD', 'U.D.', 'DE', 'DEL', 'FUNDACIÓN', 'CIUDAD', '1AF']);
+    const w = String(n).toUpperCase().split(/\s+/).filter(x => x && !stop.has(x));
+    if (!w.length) return String(n).toUpperCase().slice(0, 12);
+    return (w[0].length <= 3 && w[1] ? w[0] + ' ' + w[1] : w[0]).slice(0, 13);
+  }
+  /** Busca un equipo por nombre (sin distinguir mayúsculas); si no existe lo crea con su escudo. Nunca borra ni pisa escudo o color. */
+  async function ligaEnsureTeam(name) {
+    const f = Object.entries(teams).find(([, t]) => (t.name || '').trim().toLowerCase() === name.trim().toLowerCase());
+    const logo = ligaLogo(name);
+    if (f) { if (!f[1].logo && logo) await teamsRef.child(f[0]).child('logo').set(logo); return f[0]; }
+    const r = teamsRef.push(); await r.set({ name: titleCase(name), short: shortName(name), color: '#555555', logo });
+    teams[r.key] = { name: titleCase(name) }; return r.key;
+  }
+  async function ligaImport() {
+    const list = (liga.data && liga.data.table) || []; if (!list.length) return toast('Primero actualiza la liga');
+    for (const r of list) await ligaEnsureTeam(r.name);
+    toast(list.length + ' equipos revisados (no se ha borrado nada)');
+  }
+  async function ligaPrepare(j, idx) {
+    const m = (((liga.data || {}).matches || {})[j] || [])[idx]; if (!m) return;
+    const homeId = await ligaEnsureTeam(m.home.name), awayId = await ligaEnsureTeam(m.away.name);
+    const when = m.date ? m.date + 'T' + (m.time || '00:00') : '';
+    const info = Object.assign({}, live.info || {}, { when, venue: titleCase(m.venue || ''), comp: ((liga.data || {}).comp || live.info.comp || '') });
+    const p = { saved: Date.now(), when, sport: 'volley', homeId, awayId, rules: live.rules || null, info, squadTeam: '' };
+    const same = Object.entries(plans).find(([, x]) => x.when === p.when && x.homeId === homeId && x.awayId === awayId);
+    await (same ? plansRef.child(same[0]) : plansRef.push()).set(p);
+    toast('Guardado en Próximos partidos: pulsa ▶ Cargar el día del partido');
+  }
+  const ligaMine = n => liga.cfg && liga.cfg.team && fvKey(n) === fvKey(liga.cfg.team);
+  /** Próximo partido del club (para la web de familias): fecha y hora solo si están en favoley. */
+  function ligaNext() {
+    const d = liga.data; if (!d || !liga.cfg || !liga.cfg.team) return null;
+    for (const j of (d.jornadas || []).map(x => x.n).sort((a, b) => a - b)) {
+      const m = ((d.matches || {})[j] || []).find(x => !x.fin && (ligaMine(x.home.name) || ligaMine(x.away.name)));
+      if (m) return { j, date: m.date || '', time: m.time || '', venue: m.venue || '', comp: d.comp || '',
+        home: { name: m.home.name, logo: ligaLogo(m.home.name) }, away: { name: m.away.name, logo: ligaLogo(m.away.name) } };
+    }
+    return null;
+  }
+  function ligaCard() {
+    const c = liga.cfg, d = liga.data || {};
+    if (!c) return `<div class="card"><p class="muted small" style="margin-top:0">Pega el enlace de tu competición en favoley.net (la página de clasificación o de calendario).</p>
+      <input id="fvLink" placeholder="https://favoley.net/publico/seccion.php?..."><button class="primary" style="width:100%;margin-top:8px" data-act="ligaLink">Vincular</button></div>`;
+    const lg = n => ligaLogo(n) ? `<img src="${esc(ligaLogo(n))}" alt="" style="width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px">` : '';
+    const bold = n => ligaMine(n) ? 'font-weight:800;color:var(--accent)' : '';
+    const table = (d.table || []).map(r => `<tr><td>${r.pos}</td><td style="${bold(r.name)}">${lg(r.name)}${esc(titleCase(r.name))}</td><td><b>${esc(r.pts)}</b></td><td>${esc(r.pj)}</td><td>${esc(r.pg)}</td><td>${esc(r.pp)}</td></tr>`).join('');
+    const js = d.jornadas || []; const j = ligaJ || d.cur || (js[0] && js[0].n) || 0;
+    const ms = ((d.matches || {})[j] || []).map((m, i) => {
+      const res = m.home.sets != null ? `${m.home.sets} - ${m.away.sets}` : '–';
+      const when = m.date ? new Date(m.date + 'T' + (m.time || '00:00')).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) + (m.time ? ' · ' + m.time : '') : 'sin fecha';
+      return `<div class="item"><div class="grow"><span style="${bold(m.home.name)}">${lg(m.home.name)}${esc(titleCase(m.home.name))}</span><br><span style="${bold(m.away.name)}">${lg(m.away.name)}${esc(titleCase(m.away.name))}</span><br>
+        <span class="muted small">${esc(when)}${m.venue ? ' · ' + esc(titleCase(m.venue)) : ''}${m.estado ? ' · ' + esc(m.estado) : ''}</span></div>
+        <div style="text-align:right"><b style="font-size:20px">${esc(res)}</b>${m.fin ? '' : `<br><button data-act="ligaPrep" data-v="${j}:${i}">📅 Preparar</button>`}</div></div>`;
+    }).join('') || '<p class="muted">Sin partidos en esta jornada.</p>';
+    const upd = d.at ? new Date(d.at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'nunca';
+    const names = (d.table || []).map(r => r.name);
+    return `<div class="card">
+      <p style="margin:0 0 6px"><b>${esc(d.comp || 'Competición vinculada')}</b><br><span class="muted small">Actualizado: ${esc(upd)}${IS_NATIVE ? '' : ' · se actualiza desde la app de la cámara'}</span></p>
+      ${ligaBusy ? `<p class="small" style="color:var(--accent)">${esc(ligaBusy)}</p>` : ''}
+      <div class="grid2">${IS_NATIVE ? `<button data-act="ligaRefresh">⟳ Actualizar</button>` : ''}<button data-act="ligaImport">Importar equipos</button></div>
+      <label>Mi equipo</label><select id="fvTeam"><option value="">—</option>${names.map(n => `<option value="${esc(n)}" ${c.team && fvKey(c.team) === fvKey(n) ? 'selected' : ''}>${esc(titleCase(n))}</option>`).join('')}</select>
+      ${table ? `<details open style="margin-top:10px"><summary><b>Clasificación</b></summary><table style="width:100%;font-size:14px;border-collapse:collapse"><tr class="muted small"><td>#</td><td>Equipo</td><td>Pts</td><td>PJ</td><td>PG</td><td>PP</td></tr>${table}</table></details>` : ''}
+      ${js.length ? `<details open style="margin-top:10px"><summary><b>Calendario</b></summary>
+        <select id="fvJ">${js.map(x => `<option value="${x.n}" ${x.n === j ? 'selected' : ''}>${esc(x.label)}${x.n === d.cur ? ' (actual)' : ''}</option>`).join('')}</select>${ms}</details>` : ''}
+      <button class="ghost" style="width:100%;margin-top:10px" data-act="ligaUnlink">Cambiar competición</button></div>`;
+  }
   function plansCard() {
     const day = 24 * 3600 * 1000;
     const list = Object.entries(plans).filter(([, p]) => !p.when || new Date(p.when).getTime() > Date.now() - day)
@@ -1171,6 +1325,7 @@ function start() {
     return `
       ${sec('Compartir', `<div class="card"><button class="primary" style="width:100%" data-act="shareOpen">📱 Enseñar QR / enviar por WhatsApp</button>
         <p class="muted small" style="margin-bottom:0">QR grande para que lo escaneen desde tu móvil, o envío por WhatsApp a un número que no tienes guardado.</p></div>`)}
+      ${sec('🏆 Liga FAVoley', ligaCard(), 'clasificación y calendario')}
       ${sec('📅 Próximos partidos', plansCard(), 'prepara la semana y carga cada uno de un toque')}
       ${sec('Quién juega', `<div class="card">
         <div class="grid2">
@@ -1344,7 +1499,7 @@ function start() {
     for (const [k, v] of Object.entries(paths)) u['pub/' + t + (k ? '/' + k : '')] = v;
     return db.ref().update(u);
   }
-  let dirTimer = 0, lastSponsSig = '', lastLogoSig = '';
+  let dirTimer = 0, lastSponsSig = '', lastLogoSig = '', lastNextSig = 'x';
   function publishDirectoSoon() { if (!directoOn() || !loaded) return; clearTimeout(dirTimer); dirTimer = setTimeout(() => publishDirecto(), 800); }
   async function publishDirecto(final) {
     if (!directoOn()) return;
@@ -1356,10 +1511,13 @@ function start() {
     const sig = sp.length + ':' + sp.map(x => x.length + x.slice(-24)).join('|');
     if (sig !== lastSponsSig) paths.spons = sp;
     // Escudos: igual, solo cuando cambian los equipos
+    // Próximo partido de la liga (si hay competición vinculada y «Mi equipo»): solo cuando cambia
+    const nx = ligaNext(), nsig = nx ? JSON.stringify([nx.j, nx.date, nx.time, nx.venue, nx.home.name, nx.away.name, nx.home.logo.length, nx.away.logo.length]) : '';
+    if (nsig !== lastNextSig) paths.next = nx;
     const lg = { h: sideTeam('h').logo || '', a: sideTeam('a').logo || '' };
     const lsig = lg.h.length + lg.h.slice(-24) + '|' + lg.a.length + lg.a.slice(-24);
     if (lsig !== lastLogoSig) paths.logos = lg;
-    try { await writePub(directo.token, paths); if (paths.spons) lastSponsSig = sig; if (paths.logos) lastLogoSig = lsig; }
+    try { await writePub(directo.token, paths); if (paths.spons) lastSponsSig = sig; if (paths.logos) lastLogoSig = lsig; if ('next' in paths) lastNextSig = nsig; }
     catch (e) { console.error(e); if (!final) toast('No se pudo publicar el marcador en directo (¿reglas de Firebase sin publicar?)'); }
   }
   async function startDirecto() {
@@ -1716,6 +1874,8 @@ function start() {
     m.querySelectorAll('[data-act]').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); handle(el.dataset); }));
     const on = (id, ev, fn) => { const e = document.getElementById(id); if (e) e.addEventListener(ev, fn); };
     on('selHome', 'change', e => setField('homeId', e.target.value));
+    on('fvJ', 'change', e => { ligaJ = +e.target.value; render(); });
+    on('fvTeam', 'change', e => ligaRef.child('cfg/team').set(e.target.value || null));
     on('selAway', 'change', e => setField('awayId', e.target.value));
     on('setPts', 'change', e => setField('rules/setPts', Math.max(1, +e.target.value || 25)));
     on('tiePts', 'change', e => setField('rules/tiePts', Math.max(1, +e.target.value || 15)));
@@ -1978,6 +2138,16 @@ function start() {
           sponsRef.child(d.id).remove();
         }
         return;
+      case 'ligaLink': {
+        const c = fvParseLink(val('fvLink')); if (!c) return toast('Enlace no válido: copia el de la clasificación o el calendario de favoley.net');
+        await ligaRef.child('cfg').set(Object.assign(c, { url: val('fvLink').trim() }));
+        if (IS_NATIVE) ligaRefresh(); else toast('Vinculada. Pulsa Actualizar en la app de la cámara');
+        return;
+      }
+      case 'ligaRefresh': return ligaRefresh();
+      case 'ligaImport': return ligaImport();
+      case 'ligaPrep': { const [j, i] = String(v).split(':'); return ligaPrepare(j, +i); }
+      case 'ligaUnlink': return ligaRef.child('cfg').remove();
       case 'teamNew': editing = 'new'; draftLogo = null; return render();
       case 'loadPreset': {
         const list = (window.SPORTCAM_PRESETS || {})[v] || [];
