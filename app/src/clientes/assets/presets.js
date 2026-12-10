@@ -7,7 +7,7 @@ window.SPORTCAM_PRESETS = {
     { name: 'Las Flores Sevilla',               short: 'LAS FLORES' },
     { name: 'Al-Bayyana Roquetas',              short: 'ROQUETAS' },
     { name: '3Stevoley Airzone',                short: '3STEVOLEY' },
-    { name: 'Academia VC Isonda',               short: 'ISONDA' },
+    { name: 'Academia VC Isonda',               short: 'ACADEMIA' },
     { name: 'Fundación Cajasol Andalucía 1AF',  short: 'CAJASOL' },
     { name: 'CDU Atarfe 1AF',                   short: 'ATARFE' },
     { name: 'CV Ciudad de Málaga',              short: 'MÁLAGA' },
