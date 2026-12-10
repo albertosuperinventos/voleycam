@@ -1996,6 +1996,18 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     @JavascriptInterface
     fun ytConnect() { ui.post { ytRun { null } } }
 
+    /** Al abrir el mando: carga la cuenta y las emisiones sin pedir nada en pantalla (si ya se conectó antes). */
+    @JavascriptInterface
+    fun ytAuto() {
+      ui.post {
+        withYtTokenSilent { token ->
+          Thread {
+            try { ytPublish(true, YouTubeClient.channelTitle(token), YouTubeClient.listBroadcasts(token), "") } catch (_: Exception) {}
+          }.start()
+        }
+      }
+    }
+
     @JavascriptInterface
     fun ytCreate(json: String) {
       ui.post {

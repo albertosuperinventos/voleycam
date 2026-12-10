@@ -497,6 +497,8 @@ function start() {
   let markFlashUntil = 0;
   let remoteOpen = false, remoteTimer = null;
   let ytState = { connected: false, broadcasts: [], message: '' };
+  // La conexión con YouTube ya está guardada: carga cuenta y emisiones sola al abrir (sin pedir nada en pantalla).
+  if (IS_NATIVE && window.SportCamNative.ytAuto) setTimeout(() => { try { if (!ytState.connected) window.SportCamNative.ytAuto(); } catch (e) {} }, 1500);
   let offset = 0;
   let connected = false;
   let loaded = false;
