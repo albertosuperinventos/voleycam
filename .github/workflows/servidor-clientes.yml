@@ -1,4 +1,5 @@
 name: Servidor de clientes (licencias, favoley y reglas)
+# Primera publicación: 14/12
 
 # Publica en el proyecto voleycam-clientes las Cloud Functions (licencia, favoley) y las reglas de la base de datos.
 # Necesita los secretos FIREBASE_SA_CLIENTES (cuenta de servicio con permisos de Functions) y LIC_ADMIN_EMAIL.
