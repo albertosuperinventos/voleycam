@@ -542,6 +542,22 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     }
   }
 
+  // Versión de clientes: permiso del servidor para emitir (emisiones a la vez por licencia)
+  private var liveGrant = false
+  private var liveGranting = false
+  private val liveBeat = object : Runnable {
+    override fun run() {
+      if (wantLive) { Thread { License.live(applicationContext, "liveBeat") }.start(); ui.postDelayed(this, 60_000) }
+      else releaseLiveGrant()
+    }
+  }
+  private fun releaseLiveGrant() {
+    ui.removeCallbacks(liveBeat)
+    if (!liveGrant) return
+    liveGrant = false
+    Thread { License.live(applicationContext, "liveStop") }.start()
+  }
+
   private fun startLive(fromRemote: Boolean) {
     if (wantLive) return
     if (backToLandscape { startLive(fromRemote) }) return
@@ -553,14 +569,26 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
       if (!fromRemote) startActivity(Intent(this, SettingsActivity::class.java))
       return
     }
+    if (License.needed() && !liveGrant) {
+      if (liveGranting) return
+      liveGranting = true
+      toast("Comprobando la licencia…")
+      Thread {
+        val (ok, msg) = License.live(applicationContext, "liveStart")
+        ui.post { liveGranting = false; if (ok) { liveGrant = true; startLive(fromRemote) } else toast(msg) }
+      }.start()
+      return
+    }
     wantLive = true; connected = false; reconnecting = false; liveSince = 0L; liveStartTs = 0L
     try {
       s.startStream(url)
     } catch (e: Exception) {
       wantLive = false
+      releaseLiveGrant()
       toast("No se pudo iniciar: ${e.message}")
       return
     }
+    if (liveGrant) { ui.removeCallbacks(liveBeat); ui.postDelayed(liveBeat, 60_000) }
     if (prefs.recordLocal && !s.isRecording) startRecord(auto = true)
     attachOverlay()
     updateButtons()
@@ -568,6 +596,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
 
   private fun stopLive() {
     wantLive = false; connected = false; reconnecting = false
+    releaseLiveGrant()
     stream?.let { if (it.isStreaming) it.stopStream() }
     if (recordAuto) stopRecord()
     updateButtons()

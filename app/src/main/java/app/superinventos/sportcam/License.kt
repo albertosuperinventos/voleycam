@@ -88,6 +88,24 @@ object License {
     } catch (e: Exception) { false to "Sin conexión con el servidor de licencias" }
   }
 
+  /** Emisiones a la vez: liveStart / liveBeat / liveStop. Bloqueante. (ok, mensaje). */
+  fun live(ctx: Context, action: String): Pair<Boolean, String> {
+    if (!needed()) return true to ""
+    val code = sp(ctx).getString("code", "") ?: ""
+    if (code.isBlank() || BuildConfig.FN_URL.isBlank()) return false to "Licencia no válida"
+    return try {
+      val c = URL(BuildConfig.FN_URL + "/licencia").openConnection() as HttpURLConnection
+      c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 10000; c.readTimeout = 15000
+      c.setRequestProperty("Content-Type", "application/json")
+      val body = JSONObject().put("action", action).put("code", code).put("dev", deviceId(ctx))
+      c.outputStream.use { it.write(body.toString().toByteArray()) }
+      val rc = c.responseCode
+      val txt = (if (rc in 200..299) c.inputStream else c.errorStream)?.use { String(it.readBytes()) } ?: ""
+      val o = try { JSONObject(txt) } catch (_: Exception) { JSONObject() }
+      if (rc in 200..299 && o.optBoolean("ok")) true to "" else false to (o.optString("error").ifBlank { "Error $rc" })
+    } catch (_: Exception) { false to "Sin conexión con el servidor de licencias" }
+  }
+
   /** Renueva el permiso en segundo plano (como mucho cada hora). cb(ok_sigue_valida) en el hilo del servidor. */
   fun refresh(ctx: Context, force: Boolean = false, cb: (Boolean) -> Unit = {}) {
     if (!needed()) return

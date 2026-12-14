@@ -90,15 +90,16 @@ function render() {
       const devs = Object.entries(l.devices || {});
       const st = l.revoked ? '<span class="tag bad">Anulada</span>' : (l.exp < now ? '<span class="tag bad">Caducada</span>' : '<span class="tag">Activa</span>');
       return `<div class="lic"><div class="top"><b>${esc(l.club)}</b>${st}<span class="code">${esc(code)}</span></div>
-        <div class="small muted">Caduca: ${fmt(l.exp)} · Móviles: ${devs.length}/${l.max || 2} · Creada: ${fmt(l.created)}</div>
-        ${devs.map(([d, x]) => `<div class="dev">📱 ${esc(x.name || d)} <span class="muted small">· alta ${fmt(x.at)} · visto ${fmt(x.seen)}</span>
+        <div class="small muted">Caduca: ${fmt(l.exp)} · Móviles: ${devs.length}/${l.max || 2} · Emisiones a la vez: ${l.streams || 1} · Creada: ${fmt(l.created)}</div>
+        ${devs.map(([d, x]) => `<div class="dev">📱 ${esc(x.name || d)}${l.live && l.live[d] && now - (l.live[d].at || 0) < 120000 ? ' <span class="tag bad">🔴 emitiendo</span>' : ''} <span class="muted small">· alta ${fmt(x.at)} · visto ${fmt(x.seen)}</span>
           <button class="bad small" data-a="free" data-c="${esc(code)}" data-d="${esc(d)}">Liberar</button></div>`).join('')}
         <div class="acts">
           <button class="primary" data-a="conf" data-c="${esc(code)}">⚙ Configurar</button>
           <button data-a="copy" data-c="${esc(code)}">📋 Copiar datos para el club</button>
           <button data-a="year" data-c="${esc(code)}">+1 año</button>
           <input type="date" value="${ymd(l.exp)}" data-a="exp" data-c="${esc(code)}" style="width:auto;flex:0">
-          <select data-a="max" data-c="${esc(code)}" style="width:auto;flex:0">${[1, 2, 3, 4].map(n => `<option ${n === (l.max || 2) ? 'selected' : ''}>${n}</option>`).join('')}</select>
+          <select data-a="max" data-c="${esc(code)}" style="width:auto;flex:0" title="Móviles con la app">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === (l.max || 2) ? 'selected' : ''}>${n} móvil${n > 1 ? 'es' : ''}</option>`).join('')}</select>
+          <select data-a="streams" data-c="${esc(code)}" style="width:auto;flex:0" title="Emisiones a la vez">${[1, 2, 3].map(n => `<option value="${n}" ${n === (l.streams || 1) ? 'selected' : ''}>${n} emisión${n > 1 ? 'es' : ''} a la vez</option>`).join('')}</select>
           <button class="${l.revoked ? '' : 'bad'}" data-a="rev" data-c="${esc(code)}">${l.revoked ? 'Reactivar' : 'Anular'}</button>
         </div></div>`;
     }).join('') : '<p class="muted">Aún no hay clubs.</p>'}</div>`;
@@ -118,7 +119,7 @@ async function create() {
   const months = +document.getElementById('nMonths').value, max = +document.getElementById('nMax').value;
   let code = newCode(); while (lic[code]) code = newCode();
   const key = newKey(), exp = addMonths(Date.now(), months);
-  await db.ref().update({ ['lic/' + code]: { club, key, exp, max, created: Date.now() }, ['keys/' + key]: { lic: code, exp } });
+  await db.ref().update({ ['lic/' + code]: { club, key, exp, max, streams: 1, created: Date.now() }, ['keys/' + key]: { lic: code, exp } });
   toast('Licencia creada: ' + code);
 }
 async function act(el) {
@@ -133,6 +134,7 @@ async function act(el) {
     case 'year': await setLic(code, { exp: addMonths(Math.max(l.exp || 0, Date.now()), 12) }); toast('Ampliada un año'); break;
     case 'exp': if (el.value) { await setLic(code, { exp: new Date(el.value + 'T23:59:59').getTime() }); toast('Caducidad cambiada'); } break;
     case 'max': await setLic(code, { max: +el.value }); toast('Móviles: ' + el.value); break;
+    case 'streams': await setLic(code, { streams: +el.value }); toast('Emisiones a la vez: ' + el.value); break;
     case 'rev':
       if (!l.revoked && !confirm(`¿Anular la licencia de ${l.club}? Sus móviles dejarán de funcionar.`)) return;
       await setLic(code, { revoked: !l.revoked }); break;

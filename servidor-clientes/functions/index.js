@@ -48,6 +48,20 @@ exports.licencia = onRequest(OPTS, async (req, res) => {
   if (lic.revoked) return fail(res, 403, 'Licencia anulada. Contacta con Superinventos');
   if (!lic.exp || lic.exp < now) return fail(res, 403, 'Licencia caducada. Contacta con Superinventos');
   const devices = lic.devices || {};
+  // Emisiones a la vez (por defecto 1): el móvil pide permiso al empezar y avisa cada minuto mientras emite
+  if (['liveStart', 'liveBeat', 'liveStop'].includes(b.action)) {
+    if (!devices[dev]) return fail(res, 403, 'Este móvil ya no está dado de alta en la licencia');
+    const liveRef = ref.child('live');
+    if (b.action === 'liveStop') { await liveRef.child(dev).remove(); return res.json({ ok: true }); }
+    const STALE = 2 * 60 * 1000, max = lic.streams || 1;
+    const others = Object.entries(lic.live || {}).filter(([d, x]) => d !== dev && x && now - (x.at || 0) < STALE);
+    if (others.length >= max) {
+      const who = others.map(([d]) => (devices[d] && devices[d].name) || 'otro móvil').join(', ');
+      return fail(res, 409, `Ya se está emitiendo desde otro móvil (${who}). Para esa emisión primero`);
+    }
+    await liveRef.child(dev).set({ at: now, name: (devices[dev] && devices[dev].name) || 'Móvil' });
+    return res.json({ ok: true });
+  }
   if (!devices[dev]) {
     if (b.action === 'check') return fail(res, 403, 'Este móvil ya no está dado de alta en la licencia');
     const max = lic.max || 2;
