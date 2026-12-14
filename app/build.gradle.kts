@@ -70,17 +70,17 @@ android {
   buildTypes {
     release {
       isMinifyEnabled = false
-      signingConfig = signingConfigs.getByName("sportcam")
-    }
-    debug {
-      signingConfig = signingConfigs.getByName("sportcam")
+      // La firma se decide por versión (abajo), no por tipo de compilación,
+      // porque la firma del tipo tendría prioridad sobre la de la versión.
     }
   }
 
-  // La versión de clientes se firma con su propia clave (si GitHub la ha escrito).
-  if (file("clientes.keystore").exists()) {
-    productFlavors.getByName("clientes").signingConfig = signingConfigs.getByName("clientes")
-  }
+  // Firma por versión: Albert con la de siempre; clientes con su clave propia (si GitHub la ha escrito).
+  val clientesKeyReady = file("clientes.keystore").exists() &&
+    ((project.findProperty("CLIENTES_KS_PW") as String?)?.isNotBlank() == true)
+  productFlavors.getByName("albert").signingConfig = signingConfigs.getByName("sportcam")
+  productFlavors.getByName("clientes").signingConfig =
+    signingConfigs.getByName(if (clientesKeyReady) "clientes" else "sportcam")
 
   // La web de control (carpeta docs) va empaquetada dentro de la app
   sourceSets {
