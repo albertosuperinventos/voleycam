@@ -295,7 +295,7 @@ function start() {
      La app de la cámara lee favoley.net (la web no deja leerla desde el navegador) y lo guarda en liga/;
      el mando, el segundo móvil y la web de familias leen de ahí. Nunca borra equipos ni escudos existentes. */
   const ligaRef = base.child('liga');
-  let liga = {}, ligaJ = 0, ligaBusy = '';
+  let liga = {}, ligaJ = 0, ligaBusy = '', ligaChoices = null;
   ligaRef.on('value', s => { liga = s.val() || {}; if (tab === 'partido' && !compact) render(); publishDirectoSoon(); });
   const fvPending = {}; let fvSeq = 0;
   window.scFv = (id, ok, data) => { const p = fvPending[id]; if (!p) return; delete fvPending[id]; ok ? p.res(data) : p.rej(new Error(data)); };
@@ -309,8 +309,38 @@ function start() {
   }
   const FV = 'https://favoley.net/publico/';
   function fvParseLink(u) {
-    try { const q = new URL(String(u).trim()).searchParams; const id = q.get('id'), g = q.get('grupo'), f = q.get('fase');
-      return /favoley\.net$/.test(new URL(String(u).trim()).hostname) && id && g && f ? { id, g, f } : null; } catch (e) { return null; }
+    try { const x = new URL(String(u).trim()), q = x.searchParams; const id = q.get('id'), g = q.get('grupo'), f = q.get('fase');
+      if (!/favoley\.net$/.test(x.hostname) || !id) return null;
+      return g && f ? { id, g, f } : { id };   // solo id: hay que elegir grupo/fase en la portada
+    } catch (e) { return null; }
+  }
+  /** Portada de la competición (enlace sin grupo ni fase): grupos y fases que tiene. */
+  async function fvGroups(id) {
+    const d = fvDoc(await fvGet(`${FV}seccion.php?seccion=competicion&id=${encodeURIComponent(id)}`));
+    const seen = {}, out = [];
+    for (const a of d.querySelectorAll('a[href*="grupo="]')) {
+      const q = new URL(a.getAttribute('href'), FV).searchParams, g = q.get('grupo'), f = q.get('fase');
+      if (!g || !f || seen[g + ':' + f]) continue;
+      const label = fvTxt(a); if (/^(clasificaci|calendario|documentos|cartel)/i.test(label)) continue;
+      seen[g + ':' + f] = 1; out.push({ g, f, label: label || ('Grupo ' + g) });
+    }
+    if (!out.length) for (const a of d.querySelectorAll('a[href*="grupo="]')) {   // sin nombres: al menos el grupo
+      const q = new URL(a.getAttribute('href'), FV).searchParams, g = q.get('grupo'), f = q.get('fase');
+      if (g && f && !seen[g + ':' + f]) { seen[g + ':' + f] = 1; out.push({ g, f, label: 'Grupo ' + g }); }
+    }
+    return out;
+  }
+  async function ligaLinkSet(c, url) {
+    if (!c.g) {
+      if (!IS_NATIVE) return toast('Con este enlace hay que vincular desde la app de la cámara (o pega el de clasificación)');
+      let gs; try { gs = await fvGroups(c.id); } catch (e) { return toast('No se pudo leer favoley.net: ' + e.message); }
+      if (!gs.length) return toast('No encuentro grupos en esa competición');
+      if (gs.length > 1) { ligaChoices = { id: c.id, url, list: gs }; return render(); }
+      Object.assign(c, { g: gs[0].g, f: gs[0].f });
+    }
+    ligaChoices = null;
+    await ligaRef.child('cfg').set(Object.assign({}, c, { url }));
+    if (IS_NATIVE) ligaRefresh(); else toast('Vinculada. Pulsa Actualizar en la app de la cámara');
   }
   const fvUrl = (c, vista, j) => `${FV}seccion.php?seccion=competicion&id=${encodeURIComponent(c.id)}&vista=${vista}&grupo=${encodeURIComponent(c.g)}&fase=${encodeURIComponent(c.f)}${j ? '&jornada=' + j : ''}`;
   const fvKey = n => String(n || '').trim().toUpperCase().replace(/[.#$/\[\]]/g, '_');
@@ -420,7 +450,9 @@ function start() {
   }
   function ligaCard() {
     const c = liga.cfg, d = liga.data || {};
-    if (!c) return `<div class="card"><p class="muted small" style="margin-top:0">Pega el enlace de tu competición en favoley.net (la página de clasificación o de calendario).</p>
+    if (!c && ligaChoices) return `<div class="card"><p style="margin-top:0"><b>¿Qué grupo o fase?</b></p>${ligaChoices.list.map((x, i) =>
+      `<button style="width:100%;margin-top:6px" data-act="ligaPick" data-v="${i}">${esc(x.label)}</button>`).join('')}</div>`;
+    if (!c) return `<div class="card"><p class="muted small" style="margin-top:0">Pega el enlace de tu competición en favoley.net (vale el de la portada, la clasificación o el calendario).</p>
       <input id="fvLink" placeholder="https://favoley.net/publico/seccion.php?..."><button class="primary" style="width:100%;margin-top:8px" data-act="ligaLink">Vincular</button></div>`;
     const lg = n => ligaLogo(n) ? `<img src="${esc(ligaLogo(n))}" alt="" style="width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px">` : '';
     const bold = n => ligaMine(n) ? 'font-weight:800;color:var(--accent)' : '';
@@ -2142,11 +2174,10 @@ function start() {
         }
         return;
       case 'ligaLink': {
-        const c = fvParseLink(val('fvLink')); if (!c) return toast('Enlace no válido: copia el de la clasificación o el calendario de favoley.net');
-        await ligaRef.child('cfg').set(Object.assign(c, { url: val('fvLink').trim() }));
-        if (IS_NATIVE) ligaRefresh(); else toast('Vinculada. Pulsa Actualizar en la app de la cámara');
-        return;
+        const c = fvParseLink(val('fvLink')); if (!c) return toast('Enlace no válido: copia el de la competición en favoley.net');
+        return ligaLinkSet(c, val('fvLink').trim());
       }
+      case 'ligaPick': { const ch = ligaChoices && ligaChoices.list[+v]; if (!ch) return; return ligaLinkSet({ id: ligaChoices.id, g: ch.g, f: ch.f }, ligaChoices.url); }
       case 'ligaRefresh': return ligaRefresh();
       case 'ligaImport': return ligaImport();
       case 'ligaPrep': { const [j, i] = String(v).split(':'); return ligaPrepare(j, +i); }
