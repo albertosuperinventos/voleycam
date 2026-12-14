@@ -42,9 +42,6 @@ android {
       buildConfigField("String", "REMOTE_URL", "\"https://voleycam-clientes.web.app/\"")
       // Servicio de licencias y lector de favoley (Cloud Functions del proyecto voleycam-clientes)
       buildConfigField("String", "FN_URL", "\"https://europe-west1-voleycam-clientes.cloudfunctions.net\"")
-      // Firma propia si está disponible (GitHub); si no, usa la de siempre para poder compilar.
-      signingConfig = signingConfigs.getByName(
-        if (file("clientes.keystore").exists()) "clientes" else "sportcam")
     }
   }
 
@@ -78,6 +75,11 @@ android {
     debug {
       signingConfig = signingConfigs.getByName("sportcam")
     }
+  }
+
+  // La versión de clientes se firma con su propia clave (si GitHub la ha escrito).
+  if (file("clientes.keystore").exists()) {
+    productFlavors.getByName("clientes").signingConfig = signingConfigs.getByName("clientes")
   }
 
   // La web de control (carpeta docs) va empaquetada dentro de la app
