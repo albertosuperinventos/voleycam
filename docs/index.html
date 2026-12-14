@@ -443,12 +443,13 @@ function start() {
     const logo = ligaLogo(name);
     if (f) { if (!f[1].logo && logo) await teamsRef.child(f[0]).child('logo').set(logo); return f[0]; }
     const r = teamsRef.push(); await r.set({ name: titleCase(name), short: shortName(name), color: '#555555', logo });
-    teams[r.key] = { name: titleCase(name) }; return r.key;
+    return r.key;   // la lista de equipos se actualiza sola desde Firebase (con escudo, color y nombre corto)
   }
   async function ligaImport() {
     const list = (liga.data && liga.data.table) || []; if (!list.length) return toast('Primero actualiza la liga');
+    const sinEscudo = list.filter(r => !ligaLogo(r.name)).length;
     for (const r of list) await ligaEnsureTeam(r.name);
-    toast(list.length + ' equipos revisados (no se ha borrado nada)');
+    toast(list.length + ' equipos revisados (no se ha borrado nada)' + (sinEscudo ? ` · ${sinEscudo} sin escudo en favoley: pulsa ⟳ Actualizar y vuelve a importar` : ''));
   }
   async function ligaPrepare(j, idx) {
     const m = (((liga.data || {}).matches || {})[j] || [])[idx]; if (!m) return;
