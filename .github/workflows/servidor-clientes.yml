@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Comprobar secretos
         run: |
           if [ -z "$SA" ] || [ -z "$ADMIN" ]; then echo "Faltan los secretos FIREBASE_SA_CLIENTES o LIC_ADMIN_EMAIL"; exit 1; fi
@@ -34,4 +34,4 @@ jobs:
         run: |
           echo "$SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx --yes firebase-tools@13 deploy --only functions,database --project voleycam-clientes --non-interactive --force
+          npx --yes firebase-tools@14 deploy --only functions,database --project voleycam-clientes --non-interactive --force
