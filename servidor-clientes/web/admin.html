@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>VoleyCam · Panel de licencias</title>
+<style>
+  :root { --bg:#eef1f6; --card:#fff; --ink:#1b2a44; --muted:#5e6e85; --accent:#1d5fbf; --bad:#c8102e; --ok:#1f8a4c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#fff; padding:14px 18px; display:flex; align-items:center; gap:12px; border-bottom:1px solid #dde3ec; }
+  header h1 { margin:0; font-size:20px; } header h1 span { color:var(--accent); }
+  header .grow { flex:1; } main { max-width:900px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+  h2 { font-size:17px; margin:0 0 10px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:8px 0 4px; }
+  input, select { width:100%; padding:10px; border:1px solid #cfd7e3; border-radius:10px; font:inherit; }
+  button { padding:9px 14px; border-radius:10px; border:1px solid #cfd7e3; background:#fff; font:inherit; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.bad { color:var(--bad); border-color:#f0c4cc; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; } .row > * { flex:1; min-width:140px; }
+  .muted { color:var(--muted); } .small { font-size:13px; }
+  .lic { border-top:1px solid #e6ebf2; padding:12px 0; } .lic:first-child { border-top:0; }
+  .lic .top { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  .tag { font-size:12px; padding:2px 8px; border-radius:99px; background:#e3f3ea; color:var(--ok); font-weight:700; }
+  .tag.bad { background:#fbe5e9; color:var(--bad); }
+  .code { font:700 15px ui-monospace, monospace; letter-spacing:1px; }
+  .acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .dev { display:flex; gap:8px; align-items:center; font-size:14px; margin-top:4px; }
+  .gate { text-align:center; padding:60px 16px; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#1b2a44; color:#fff; padding:10px 16px; border-radius:10px; }
+</style>
+</head>
+<body>
+<header><h1>Voley<span>Cam</span> · Licencias</h1><div class="grow"></div><span id="who" class="small muted"></span><button id="out" hidden>Salir</button></header>
+<main id="app"><div class="gate muted">Cargando…</div></main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script>
+'use strict';
+/* Panel de licencias de VoleyCam (solo Albert). Datos en lic/<código> y keys/<clave del canal>.
+   Las reglas de Firebase solo dejan leer y escribir aquí a la cuenta de administración. */
+const $app = document.getElementById('app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); };
+firebase.initializeApp(window.SPORTCAM_FIREBASE);
+const auth = firebase.auth(), db = firebase.database();
+let lic = {}, off = null;
+
+const ALNUM = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';        // sin O/0/I/1 para que no se confundan
+const rnd = (n, abc) => { const a = crypto.getRandomValues(new Uint32Array(n)); return [...a].map(x => abc[x % abc.length]).join(''); };
+const newCode = () => 'VC-' + rnd(4, ALNUM) + '-' + rnd(4, ALNUM);
+const newKey = () => rnd(24, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789');
+const fmt = ts => ts ? new Date(ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+const ymd = ts => { const d = new Date(ts || Date.now()); return d.toISOString().slice(0, 10); };
+const addMonths = (ts, m) => { const d = new Date(ts); d.setMonth(d.getMonth() + m); return d.getTime(); };
+const mandoUrl = key => new URL('index.html#k=' + encodeURIComponent(key), location.href).href;
+
+document.getElementById('out').onclick = () => auth.signOut();
+auth.onAuthStateChanged(u => {
+  if (off) { off(); off = null; }
+  document.getElementById('who').textContent = u ? u.email : '';
+  document.getElementById('out').hidden = !u;
+  if (!u) {
+    $app.innerHTML = `<div class="gate"><p class="muted">Entra con la cuenta de Google de administración.</p><button class="primary" id="in">Entrar con Google</button></div>`;
+    document.getElementById('in').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => toast(e.message));
+    return;
+  }
+  const ref = db.ref('lic');
+  const cb = ref.on('value', s => { lic = s.val() || {}; render(); },
+    () => { $app.innerHTML = `<div class="gate"><p>Esta cuenta no tiene acceso al panel.</p></div>`; });
+  off = () => ref.off('value', cb);
+});
+
+function render() {
+  const list = Object.entries(lic).sort((a, b) => (a[1].club || '').localeCompare(b[1].club || ''));
+  const now = Date.now();
+  $app.innerHTML = `
+  <div class="card"><h2>Nuevo club</h2>
+    <div class="row"><div><label>Nombre del club</label><input id="nClub" placeholder="Academia VC Isonda"></div>
+      <div><label>Duración</label><select id="nMonths"><option value="1">1 mes</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12" selected>1 año</option></select></div>
+      <div><label>Móviles</label><select id="nMax"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div></div>
+    <p><button class="primary" id="nGo">Crear licencia</button></p></div>
+  <div class="card"><h2>Clubs (${list.length})</h2>
+    ${list.length ? list.map(([code, l]) => {
+      const devs = Object.entries(l.devices || {});
+      const st = l.revoked ? '<span class="tag bad">Anulada</span>' : (l.exp < now ? '<span class="tag bad">Caducada</span>' : '<span class="tag">Activa</span>');
+      return `<div class="lic"><div class="top"><b>${esc(l.club)}</b>${st}<span class="code">${esc(code)}</span></div>
+        <div class="small muted">Caduca: ${fmt(l.exp)} · Móviles: ${devs.length}/${l.max || 2} · Creada: ${fmt(l.created)}</div>
+        ${devs.map(([d, x]) => `<div class="dev">📱 ${esc(x.name || d)} <span class="muted small">· alta ${fmt(x.at)} · visto ${fmt(x.seen)}</span>
+          <button class="bad small" data-a="free" data-c="${esc(code)}" data-d="${esc(d)}">Liberar</button></div>`).join('')}
+        <div class="acts">
+          <button class="primary" data-a="conf" data-c="${esc(code)}">⚙ Configurar</button>
+          <button data-a="copy" data-c="${esc(code)}">📋 Copiar datos para el club</button>
+          <button data-a="year" data-c="${esc(code)}">+1 año</button>
+          <input type="date" value="${ymd(l.exp)}" data-a="exp" data-c="${esc(code)}" style="width:auto;flex:0">
+          <select data-a="max" data-c="${esc(code)}" style="width:auto;flex:0">${[1, 2, 3, 4].map(n => `<option ${n === (l.max || 2) ? 'selected' : ''}>${n}</option>`).join('')}</select>
+          <button class="${l.revoked ? '' : 'bad'}" data-a="rev" data-c="${esc(code)}">${l.revoked ? 'Reactivar' : 'Anular'}</button>
+        </div></div>`;
+    }).join('') : '<p class="muted">Aún no hay clubs.</p>'}</div>`;
+  document.getElementById('nGo').onclick = create;
+  $app.querySelectorAll('[data-a]').forEach(el => (el.tagName === 'BUTTON' ? el.onclick = () => act(el) : el.onchange = () => act(el)));
+}
+
+async function setLic(code, patch) {
+  const l = Object.assign({}, lic[code], patch);
+  const live = !l.revoked && l.exp > Date.now();
+  await db.ref().update(Object.assign({}, ...Object.entries(patch).map(([k, v]) => ({ ['lic/' + code + '/' + k]: v })),
+    { ['keys/' + l.key]: { lic: code, exp: live ? l.exp : 0 } }));
+}
+async function create() {
+  const club = document.getElementById('nClub').value.trim();
+  if (!club) return toast('Pon el nombre del club');
+  const months = +document.getElementById('nMonths').value, max = +document.getElementById('nMax').value;
+  let code = newCode(); while (lic[code]) code = newCode();
+  const key = newKey(), exp = addMonths(Date.now(), months);
+  await db.ref().update({ ['lic/' + code]: { club, key, exp, max, created: Date.now() }, ['keys/' + key]: { lic: code, exp } });
+  toast('Licencia creada: ' + code);
+}
+async function act(el) {
+  const code = el.dataset.c, l = lic[code]; if (!l) return;
+  switch (el.dataset.a) {
+    case 'conf': window.open(mandoUrl(l.key), '_blank'); break;
+    case 'copy': {
+      const txt = `VoleyCam — ${l.club}\nCódigo de licencia: ${code}\nCaduca: ${fmt(l.exp)} · ${l.max || 2} móviles\n\n1. Instala la app VoleyCam.\n2. Al abrirla, escribe el código de licencia.\n3. Conecta tu canal de YouTube.`;
+      try { await navigator.clipboard.writeText(txt); toast('Copiado'); } catch (e) { prompt('Copia este texto:', txt); }
+      break;
+    }
+    case 'year': await setLic(code, { exp: addMonths(Math.max(l.exp || 0, Date.now()), 12) }); toast('Ampliada un año'); break;
+    case 'exp': if (el.value) { await setLic(code, { exp: new Date(el.value + 'T23:59:59').getTime() }); toast('Caducidad cambiada'); } break;
+    case 'max': await setLic(code, { max: +el.value }); toast('Móviles: ' + el.value); break;
+    case 'rev':
+      if (!l.revoked && !confirm(`¿Anular la licencia de ${l.club}? Sus móviles dejarán de funcionar.`)) return;
+      await setLic(code, { revoked: !l.revoked }); break;
+    case 'free':
+      if (!confirm('¿Liberar este móvil? Podrá darse de alta otro en su lugar.')) return;
+      await db.ref('lic/' + code + '/devices/' + el.dataset.d).remove(); toast('Móvil liberado'); break;
+  }
+}
+</script>
+</body>
+</html>

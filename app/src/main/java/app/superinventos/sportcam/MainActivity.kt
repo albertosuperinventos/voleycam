@@ -332,6 +332,8 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     super.onResume()
     hideSystemBars()
     if (loadedKey.isNotEmpty() && loadedKey != prefs.channelKey) loadWeb()
+    // Licencia (versión de clientes): se renueva sola; si deja de valer, vuelve a pedir el código
+    License.refresh(this) { ok -> if (!ok) runOnUiThread { loadWeb() } }
     pendingShare?.let { go -> pendingShare = null; ui.postDelayed({ go() }, 600) }
     val s = stream
     if (s != null && !isPortrait() && configSig != configSignature() && !s.isStreaming && !s.isRecording) {
@@ -543,6 +545,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
   private fun startLive(fromRemote: Boolean) {
     if (wantLive) return
     if (backToLandscape { startLive(fromRemote) }) return
+    if (!License.isOk(this)) { toast("Licencia no válida: escribe el código de licencia"); loadWeb(); return }
     val s = stream ?: return toast("La cámara aún no está lista")
     val url = prefs.streamUrl()
     if (url == null) {
@@ -1824,7 +1827,9 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
   private fun loadWeb() {
     loadedKey = prefs.channelKey
     overlayState = null; stateVersion++
-    web.loadUrl("https://appassets.androidplatform.net/assets/index.html#k=$loadedKey&native=1&mini=${if (panelMini) 1 else 0}")
+    // Versión de clientes sin licencia válida: el mando enseña la pantalla para meter el código
+    val lic = if (License.needed() && !License.isOk(this)) "&lic=need" else ""
+    web.loadUrl("https://appassets.androidplatform.net/assets/index.html#k=$loadedKey&native=1&mini=${if (panelMini) 1 else 0}$lic")
   }
 
   private fun panelWidth(): Int = (panel.layoutParams as FrameLayout.LayoutParams).width.let { if (it > 0) it else root.width }
@@ -1902,6 +1907,25 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
   }
 
   inner class Bridge {
+    /** Versión de clientes: activa la licencia con el código del club. Respuesta en scLic(ok, mensaje). */
+    @JavascriptInterface
+    fun licActivate(code: String) {
+      Thread {
+        val (ok, msg) = License.call(applicationContext, "activate", code)
+        ui.post {
+          if (ok) { toast("Licencia activada: $msg"); loadWeb() }
+          else web.evaluateJavascript("window.scLic && scLic(false, " + JSONObject.quote(msg) + ")", null)
+        }
+      }.start()
+    }
+
+    /** Datos de la licencia para Ajustes (vacío en la versión de Albert). */
+    @JavascriptInterface
+    fun licInfo(): String {
+      val i = License.valid(this@MainActivity) ?: return ""
+      return JSONObject().put("code", i.code).put("club", i.club).put("exp", i.exp).toString()
+    }
+
     /** Liga FAVoley: lee páginas de favoley.net (la web no permite leerlas desde el mando por CORS).
      *  Solo favoley.net. Con image=true devuelve el escudo reducido como data URL. Respuesta en scFv(id, ok, datos). */
     @JavascriptInterface

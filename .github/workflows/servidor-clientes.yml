@@ -1,0 +1,36 @@
+name: Servidor de clientes (licencias, favoley y reglas)
+
+# Publica en el proyecto voleycam-clientes las Cloud Functions (licencia, favoley) y las reglas de la base de datos.
+# Necesita los secretos FIREBASE_SA_CLIENTES (cuenta de servicio con permisos de Functions) y LIC_ADMIN_EMAIL.
+on:
+  push:
+    branches: [main, 'app-*']
+    paths: ['servidor-clientes/functions/**', 'servidor-clientes/database.rules.json', 'servidor-clientes/firebase.json', '.github/workflows/servidor-clientes.yml']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SA: ${{ secrets.FIREBASE_SA_CLIENTES }}
+      ADMIN: ${{ secrets.LIC_ADMIN_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Comprobar secretos
+        run: |
+          if [ -z "$SA" ] || [ -z "$ADMIN" ]; then echo "Faltan los secretos FIREBASE_SA_CLIENTES o LIC_ADMIN_EMAIL"; exit 1; fi
+      - name: Preparar
+        working-directory: servidor-clientes
+        run: |
+          sed -i "s/__ADMIN__/$ADMIN/g" database.rules.json
+          ! grep -q "__ADMIN__" database.rules.json
+          cd functions && npm install --no-audit --no-fund
+      - name: Publicar funciones y reglas
+        working-directory: servidor-clientes
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@13 deploy --only functions,database --project voleycam-clientes --non-interactive --force

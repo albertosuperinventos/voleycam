@@ -14,6 +14,7 @@ window.SPORTCAM_FIREBASE = {
 window.VOLEYCAM_EDITION = {
   name: 'clientes',
   web: 'https://voleycam-clientes.web.app/',   // mando, directo e invitados de clientes (Firebase Hosting)
+  fn: 'https://europe-west1-voleycam-clientes.cloudfunctions.net',   // licencias y lector de favoley
   player: 'Jugadora',        // nombre por defecto del 💜
   channel: '',               // canal de YouTube: lo pone el club
   phClub: 'Club Voleibol',   // ejemplos de los campos

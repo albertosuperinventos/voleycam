@@ -6,7 +6,7 @@ name: Web de clientes (Firebase Hosting)
 on:
   push:
     branches: [main, 'app-*']
-    paths: ['docs/**', 'app/src/clientes/assets/**', '.github/workflows/web-clientes.yml']
+    paths: ['docs/**', 'app/src/clientes/assets/**', 'servidor-clientes/web/**', '.github/workflows/web-clientes.yml']
   workflow_dispatch:
 
 jobs:
@@ -21,6 +21,7 @@ jobs:
           mkdir -p web-clientes/public
           cp -r docs/. web-clientes/public/
           cp -r app/src/clientes/assets/. web-clientes/public/
+          cp -r servidor-clientes/web/. web-clientes/public/   # panel de licencias (admin.html)
           rm -f web-clientes/public/.nojekyll
           cat > web-clientes/firebase.json <<'JSON'
           { "hosting": { "public": "public", "cleanUrls": false,

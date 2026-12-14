@@ -1,0 +1,33 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "c": {
+      "$key": {
+        ".read": "$key.length >= 16 && (root.child('keys').child($key).child('exp').val() > now || (auth != null && auth.token.email === '__ADMIN__' && auth.token.email_verified === true))",
+        ".write": "$key.length >= 16 && (root.child('keys').child($key).child('exp').val() > now || (auth != null && auth.token.email === '__ADMIN__' && auth.token.email_verified === true))"
+      }
+    },
+    "pub": {
+      "$t": {
+        ".read": "$t.length >= 16",
+        ".write": "$t.length >= 16 && newData.parent().parent().child('proof').child($t).child('ts').val() === now"
+      }
+    },
+    "proof": {
+      "$t": {
+        ".read": false,
+        ".write": "$t.length >= 16 && newData.child('ts').val() === now && newData.child('k').isString() && newData.child('k').val().length >= 16 && root.child('keys').child(newData.child('k').val()).child('exp').val() > now && (!data.exists() || data.child('k').val() === newData.child('k').val())"
+      }
+    },
+    "lic": {
+      ".read": "auth != null && auth.token.email === '__ADMIN__' && auth.token.email_verified === true",
+      ".write": "auth != null && auth.token.email === '__ADMIN__' && auth.token.email_verified === true"
+    },
+    "keys": {
+      ".read": "auth != null && auth.token.email === '__ADMIN__' && auth.token.email_verified === true",
+      ".write": "auth != null && auth.token.email === '__ADMIN__' && auth.token.email_verified === true"
+    },
+    "sys": { ".read": false, ".write": false }
+  }
+}

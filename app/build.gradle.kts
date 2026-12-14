@@ -30,6 +30,7 @@ android {
       buildConfigField("String", "EDITION", "\"albert\"")
       buildConfigField("String", "DEFAULT_PLAYER", "\"Carmen\"")
       buildConfigField("String", "REMOTE_URL", "\"https://albertosuperinventos.github.io/voleycam/\"")
+      buildConfigField("String", "FN_URL", "\"\"")
     }
     create("clientes") {
       dimension = "edicion"
@@ -39,6 +40,8 @@ android {
       buildConfigField("String", "DEFAULT_PLAYER", "\"Jugadora\"")
       // Web del mando para clientes: Firebase Hosting del proyecto voleycam-clientes.
       buildConfigField("String", "REMOTE_URL", "\"https://voleycam-clientes.web.app/\"")
+      // Servicio de licencias y lector de favoley (Cloud Functions del proyecto voleycam-clientes)
+      buildConfigField("String", "FN_URL", "\"https://europe-west1-voleycam-clientes.cloudfunctions.net\"")
     }
   }
 

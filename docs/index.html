@@ -211,6 +211,23 @@ function toast(msg) {
 if (!cfg.databaseURL) {
   $app.innerHTML = `<div class="gate"><h1>Voley<span>Cam</span></h1>
     <p class="muted">Falta configurar Firebase en <code>docs/config.js</code>. Sigue los pasos del README.</p></div>`;
+} else if (hash.get('lic') === 'need' && IS_NATIVE) {
+  // Versión de clientes: primero la licencia (la da Superinventos). Al activarla, la app recarga con el canal del club.
+  $app.innerHTML = `<div class="gate"><h1>Voley<span>Cam</span></h1>
+    <p class="muted">Escribe el código de licencia que te ha dado Superinventos.</p>
+    <input id="licIn" placeholder="VC-XXXX-XXXX" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:2px">
+    <button class="primary" id="licGo" style="width:100%;margin-top:10px">Activar</button>
+    <p id="licMsg" class="small" style="color:var(--bad, #c8102e);min-height:1.4em"></p>
+    <p class="muted small">¿No tienes código? Escribe a Superinventos: WhatsApp 672 182 492 · superinventos.com</p></div>`;
+  const go = () => {
+    const c = document.getElementById('licIn').value.trim().toUpperCase().replace(/\s+/g, '');
+    if (!/^VC-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c)) { document.getElementById('licMsg').textContent = 'El código tiene la forma VC-XXXX-XXXX'; return; }
+    document.getElementById('licGo').disabled = true; document.getElementById('licMsg').textContent = 'Comprobando…';
+    window.SportCamNative.licActivate(c);
+  };
+  window.scLic = (ok, msg) => { document.getElementById('licGo').disabled = false; document.getElementById('licMsg').textContent = msg || 'No se pudo activar'; };
+  document.getElementById('licGo').onclick = go;
+  document.getElementById('licIn').onkeydown = e => { if (e.key === 'Enter') go(); };
 } else if (!KEY || KEY.length < 16) {
   $app.innerHTML = `<div class="gate"><h1>Voley<span>Cam</span></h1>
     <p class="muted">Escanea el código QR que aparece en Ajustes de la app, o pega aquí la clave del canal.</p>
@@ -299,8 +316,14 @@ function start() {
   ligaRef.on('value', s => { liga = s.val() || {}; if (tab === 'partido' && !compact) render(); publishDirectoSoon(); });
   const fvPending = {}; let fvSeq = 0;
   window.scFv = (id, ok, data) => { const p = fvPending[id]; if (!p) return; delete fvPending[id]; ok ? p.res(data) : p.rej(new Error(data)); };
-  function fvGet(url, image) {
-    if (!IS_NATIVE || !window.SportCamNative.fvGet) return Promise.reject(new Error('Solo desde la app de la cámara'));
+  const FV_OK = IS_NATIVE || !!ED.fn;   // en el navegador, la versión de clientes lee favoley a través de su servidor
+  async function fvGet(url, image) {
+    if (!IS_NATIVE && ED.fn) {
+      const r = await fetch(`${ED.fn}/favoley?u=${encodeURIComponent(url)}${image ? '&img=1' : ''}`);
+      if (!r.ok) throw new Error('favoley.net no responde (' + r.status + ')');
+      return image ? fileToLogo(await r.blob(), 300) : r.text();
+    }
+    if (!IS_NATIVE || !window.SportCamNative.fvGet) throw new Error('Solo desde la app de la cámara');
     return new Promise((res, rej) => {
       const id = 'fv' + (++fvSeq); fvPending[id] = { res, rej };
       setTimeout(() => { if (fvPending[id]) { delete fvPending[id]; rej(new Error('Sin respuesta de favoley.net')); } }, 30000);
@@ -332,7 +355,7 @@ function start() {
   }
   async function ligaLinkSet(c, url) {
     if (!c.g) {
-      if (!IS_NATIVE) return toast('Con este enlace hay que vincular desde la app de la cámara (o pega el de clasificación)');
+      if (!FV_OK) return toast('Con este enlace hay que vincular desde la app de la cámara (o pega el de clasificación)');
       let gs; try { gs = await fvGroups(c.id); } catch (e) { return toast('No se pudo leer favoley.net: ' + e.message); }
       if (!gs.length) return toast('No encuentro grupos en esa competición');
       if (gs.length > 1) { ligaChoices = { id: c.id, url, list: gs }; return render(); }
@@ -340,7 +363,7 @@ function start() {
     }
     ligaChoices = null;
     await ligaRef.child('cfg').set(Object.assign({}, c, { url }));
-    if (IS_NATIVE) ligaRefresh(); else toast('Vinculada. Pulsa Actualizar en la app de la cámara');
+    if (FV_OK) ligaRefresh(); else toast('Vinculada. Pulsa Actualizar en la app de la cámara');
   }
   const fvUrl = (c, vista, j) => `${FV}seccion.php?seccion=competicion&id=${encodeURIComponent(c.id)}&vista=${vista}&grupo=${encodeURIComponent(c.g)}&fase=${encodeURIComponent(c.f)}${j ? '&jornada=' + j : ''}`;
   const fvKey = n => String(n || '').trim().toUpperCase().replace(/[.#$/\[\]]/g, '_');
@@ -468,9 +491,9 @@ function start() {
     const upd = d.at ? new Date(d.at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'nunca';
     const names = (d.table || []).map(r => r.name);
     return `<div class="card">
-      <p style="margin:0 0 6px"><b>${esc(d.comp || 'Competición vinculada')}</b><br><span class="muted small">Actualizado: ${esc(upd)}${IS_NATIVE ? '' : ' · se actualiza desde la app de la cámara'}</span></p>
+      <p style="margin:0 0 6px"><b>${esc(d.comp || 'Competición vinculada')}</b><br><span class="muted small">Actualizado: ${esc(upd)}${FV_OK ? '' : ' · se actualiza desde la app de la cámara'}</span></p>
       ${ligaBusy ? `<p class="small" style="color:var(--accent)">${esc(ligaBusy)}</p>` : ''}
-      <div class="grid2">${IS_NATIVE ? `<button data-act="ligaRefresh">⟳ Actualizar</button>` : ''}<button data-act="ligaImport">Importar equipos</button></div>
+      <div class="grid2">${FV_OK ? `<button data-act="ligaRefresh">⟳ Actualizar</button>` : ''}<button data-act="ligaImport">Importar equipos</button></div>
       <label>Mi equipo</label><select id="fvTeam"><option value="">—</option>${names.map(n => `<option value="${esc(n)}" ${c.team && fvKey(c.team) === fvKey(n) ? 'selected' : ''}>${esc(titleCase(n))}</option>`).join('')}</select>
       ${table ? `<details open style="margin-top:10px"><summary><b>Clasificación</b></summary><table style="width:100%;font-size:14px;border-collapse:collapse"><tr class="muted small"><td>#</td><td>Equipo</td><td>Pts</td><td>PJ</td><td>PG</td><td>PP</td></tr>${table}</table></details>` : ''}
       ${js.length ? `<details open style="margin-top:10px"><summary><b>Calendario</b></summary>
