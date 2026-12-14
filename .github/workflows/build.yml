@@ -22,11 +22,21 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Clave de firma de clientes
+        env:
+          CKS: ${{ secrets.CLIENTES_KEYSTORE }}
+        run: |
+          if [ -n "$CKS" ]; then echo "$CKS" | base64 -d > app/clientes.keystore; echo "Clientes: clave propia"; else echo "Clientes: sin clave propia (usa la de siempre)"; fi
+
       - name: Compilar
+        env:
+          CKS_PW: ${{ secrets.CLIENTES_KS_PW }}
+          CKS_ALIAS: ${{ secrets.CLIENTES_KS_ALIAS }}
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew assembleRelease --stacktrace 2>&1 | tee build.log
+          ./gradlew assembleRelease --stacktrace \
+            -PCLIENTES_KS_PW="$CKS_PW" -PCLIENTES_KS_ALIAS="${CKS_ALIAS:-clientes}" 2>&1 | tee build.log
           cp app/build/outputs/apk/albert/release/app-albert-release.apk VoleyCam.apk
           cp app/build/outputs/apk/clientes/release/app-clientes-release.apk VoleyCam-Clientes.apk
 

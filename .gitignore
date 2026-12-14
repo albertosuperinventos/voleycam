@@ -6,3 +6,6 @@ local.properties
 *.iml
 .DS_Store
 plantillas/
+
+# Clave de firma de clientes: nunca en el repo
+app/clientes.keystore

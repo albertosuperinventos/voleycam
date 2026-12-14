@@ -42,6 +42,9 @@ android {
       buildConfigField("String", "REMOTE_URL", "\"https://voleycam-clientes.web.app/\"")
       // Servicio de licencias y lector de favoley (Cloud Functions del proyecto voleycam-clientes)
       buildConfigField("String", "FN_URL", "\"https://europe-west1-voleycam-clientes.cloudfunctions.net\"")
+      // Firma propia si está disponible (GitHub); si no, usa la de siempre para poder compilar.
+      signingConfig = signingConfigs.getByName(
+        if (file("clientes.keystore").exists()) "clientes" else "sportcam")
     }
   }
 
@@ -52,6 +55,18 @@ android {
       storePassword = "sportcam123"
       keyAlias = "sportcam"
       keyPassword = "sportcam123"
+    }
+    // Clave propia de la versión de clientes. NO va en el repo: GitHub la escribe en
+    // app/clientes.keystore desde el secreto CLIENTES_KEYSTORE y pasa la contraseña por -P.
+    create("clientes") {
+      val ksFile = file("clientes.keystore")
+      if (ksFile.exists()) {
+        storeFile = ksFile
+        val pw = (project.findProperty("CLIENTES_KS_PW") as String?) ?: ""
+        storePassword = pw
+        keyAlias = (project.findProperty("CLIENTES_KS_ALIAS") as String?) ?: "clientes"
+        keyPassword = pw
+      }
     }
   }
 
