@@ -37,8 +37,8 @@ android {
       resValue("string", "app_name", "VoleyCam")
       buildConfigField("String", "EDITION", "\"clientes\"")
       buildConfigField("String", "DEFAULT_PLAYER", "\"Jugadora\"")
-      // Web del mando para clientes: pendiente (Firebase Hosting del proyecto de clientes).
-      buildConfigField("String", "REMOTE_URL", "\"\"")
+      // Web del mando para clientes: Firebase Hosting del proyecto voleycam-clientes.
+      buildConfigField("String", "REMOTE_URL", "\"https://voleycam-clientes.web.app/\"")
     }
   }
 

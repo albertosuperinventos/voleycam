@@ -1437,7 +1437,7 @@ function start() {
      El enlace lleva solo un código propio, no la clave. El invitado escribe en c/<código>/ops y
      el móvil que emite (la app) comprueba la invitación, lo aplica y le devuelve el marcador en c/<código>/view. */
   const INV_PAGE = (location.protocol.startsWith('http') && !/appassets\.androidplatform\.net$/.test(location.hostname)) ? new URL('invitado.html', location.href.split('#')[0]).href
-    : 'https://albertosuperinventos.github.io/voleycam/invitado.html';
+    : (ED.web || 'https://albertosuperinventos.github.io/voleycam/') + 'invitado.html';
   const invLink = t => INV_PAGE + '#i=' + t;
   const invValid = inv => !!inv && (!inv.until || now() < inv.until);
   const invWho = inv => (inv.player || inv.name || 'Invitado').trim();
@@ -1477,7 +1477,7 @@ function start() {
      Enlace fijo del equipo (c/<código>/view, sin la clave). Lo publica cualquier mando abierto cuando cambia algo.
      Sin nombres de jugadoras, sin escudos y sin el texto de las jugadas. */
   const DIR_PAGE = (location.protocol.startsWith('http') && !/appassets\.androidplatform\.net$/.test(location.hostname)) ? new URL('directo.html', location.href.split('#')[0]).href
-    : 'https://albertosuperinventos.github.io/voleycam/directo.html';
+    : (ED.web || 'https://albertosuperinventos.github.io/voleycam/') + 'directo.html';
   const directoOn = () => !!(directo && directo.on && directo.token);
   const directoUrl = () => directo && directo.token ? DIR_PAGE + '#d=' + directo.token : '';
   function directoView(final) {

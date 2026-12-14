@@ -1,18 +1,19 @@
 /* VoleyCam para CLIENTES: configuración que va dentro de la APK de clientes
    (sustituye a docs/config.js solo en esta versión).
-   PENDIENTE: rellenar con el proyecto de Firebase de clientes cuando Albert lo cree.
+   Proyecto de Firebase de clientes: voleycam-clientes (web: Firebase Hosting).
    Estos datos NO son secretos; la seguridad la dan las reglas y la licencia. */
 window.SPORTCAM_FIREBASE = {
-  apiKey: "",
-  authDomain: "",
-  databaseURL: "",
-  projectId: "",
-  appId: ""
+  apiKey: "AIzaSyALypzz_CnI1jLL-GShwnRKfR_3u313afs",
+  authDomain: "voleycam-clientes.firebaseapp.com",
+  databaseURL: "https://voleycam-clientes-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "voleycam-clientes",
+  appId: "1:551665205703:web:6dd62ce2228714b4a559e2"
 };
 
 /* Valores por defecto de la versión de clientes (en blanco, sin datos de Albert). */
 window.VOLEYCAM_EDITION = {
   name: 'clientes',
+  web: 'https://voleycam-clientes.web.app/',   // mando, directo e invitados de clientes (Firebase Hosting)
   player: 'Jugadora',        // nombre por defecto del 💜
   channel: '',               // canal de YouTube: lo pone el club
   phClub: 'Club Voleibol',   // ejemplos de los campos
