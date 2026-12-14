@@ -1,4 +1,5 @@
 name: Web de clientes (Firebase Hosting)
+# Primera publicación: 14/12
 
 # Publica el mando, el marcador en directo y la web de invitados de la versión de clientes
 # en https://voleycam-clientes.web.app con la configuración de clientes (config.js y presets.js propios).
