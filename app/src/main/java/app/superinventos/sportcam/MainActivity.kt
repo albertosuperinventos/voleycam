@@ -1858,7 +1858,10 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     overlayState = null; stateVersion++
     // Versión de clientes sin licencia válida: el mando enseña la pantalla para meter el código
     val lic = if (License.needed() && !License.isOk(this)) "&lic=need" else ""
-    web.loadUrl("https://appassets.androidplatform.net/assets/index.html#k=$loadedKey&native=1&mini=${if (panelMini) 1 else 0}$lic")
+    // El parámetro r (antes de #) fuerza al WebView a recargar de verdad; si solo cambia el #
+    // (p. ej. al activar la licencia) no recargaría y la pantalla se quedaría igual.
+    val r = System.currentTimeMillis()
+    web.loadUrl("https://appassets.androidplatform.net/assets/index.html?r=$r#k=$loadedKey&native=1&mini=${if (panelMini) 1 else 0}$lic")
   }
 
   private fun panelWidth(): Int = (panel.layoutParams as FrameLayout.LayoutParams).width.let { if (it > 0) it else root.width }
