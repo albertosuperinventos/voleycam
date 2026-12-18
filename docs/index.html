@@ -1425,7 +1425,7 @@ function start() {
         <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
           <button data-act="cartelV">📣 Cartel directo · Stories/TikTok</button>
           <button data-act="cartelSq">📣 Cartel directo · Instagram</button></div>
-        <p class="muted small" style="margin-bottom:0">Imagen con escudos, equipos y QR al directo (a la emisión del partido; si no hay, a tu canal /live).</p></div>`)}
+        <p class="muted small" style="margin-bottom:0">Imagen con escudos, equipos, fecha, lugar y QR al directo. Copia también el texto para pegarlo al publicar.</p></div>`)}
       ${sec('🏆 Liga FAVoley', ligaCard(), 'clasificación y calendario')}
       ${sec('📅 Próximos partidos', plansCard(), 'prepara la semana y carga cada uno de un toque')}
       ${sec('Quién juega', `<div class="card">
@@ -1964,6 +1964,23 @@ function start() {
     if (ch) return ch + '/live';
     return directoUrl() || ch || '';
   }
+  function fmtWhen(w) {
+    if (!w) return ''; const d = new Date(w); if (isNaN(d.getTime())) return '';
+    const D = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'], M = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'], p = n => String(n).padStart(2, '0');
+    return `${D[d.getDay()]} · ${d.getDate()} ${M[d.getMonth()]} · ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  function liveCardCaption() {
+    const m = matchRecord(), ch = channelUrl();
+    const when = fmtWhen((live.info || {}).when), venue = ((live.info || {}).venue || '').trim(), comp = m.info.comp || '';
+    const L = ['🏐 PARTIDO EN DIRECTO', `${m.home.name} vs ${m.away.name}`];
+    if (when) L.push('📅 ' + when);
+    if (venue) L.push('📍 ' + titleCase(venue));
+    if (comp) L.push('🏆 ' + comp);
+    L.push('📲 Míralo en directo: ' + liveCardUrl());
+    if (ch) L.push('🔔 Síguenos: ' + ch);
+    L.push('#voleibol #endirecto');
+    return L.join('\n');
+  }
   function qrDataURL(url) { try { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q.createDataURL(10, 0); } catch (e) { return ''; } }
   function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   async function liveCardImage(vertical) {
@@ -1971,54 +1988,66 @@ function start() {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
     await (document.fonts && document.fonts.ready);
-    g.fillStyle = '#0b1220'; g.fillRect(0, 0, W, H);
-    const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, 'rgba(198,244,50,.12)'); grad.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    const CO = { acc: '#e6b84a', txt: '#fff9f4', sub: '#e8c9a0', ink: '#3a0d14', red: '#e42e2e' };
+    const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, '#3a0d14'); grad.addColorStop(1, '#5a1420'); g.fillStyle = grad; g.fillRect(0, 0, W, H);
     const font = (w, px) => `${w} ${px}px 'Barlow Condensed', sans-serif`;
     const text = (t, x, y, px, col, w = 800, align = 'center', maxW) => { g.font = font(w, px); g.fillStyle = col; g.textAlign = align; g.textBaseline = 'middle'; if (maxW) { const mw = g.measureText(t).width; if (mw > maxW) g.font = font(w, px * maxW / mw); } g.fillText(t, x, y); };
     const m = matchRecord();
-    // franja lima superior
-    g.fillStyle = '#c6f432'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, 120); g.lineTo(0, vertical ? 180 : 140); g.closePath(); g.fill();
-    text((channelUrl() ? channelUrl().split('@')[1] ? '@' + channelUrl().split('@')[1] : 'EN DIRECTO' : 'EN DIRECTO').toUpperCase(), 60, 68, 48, '#0b1220', 800, 'left', W - 120);
+    // franja dorada superior
+    g.fillStyle = CO.acc; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, 120); g.lineTo(0, vertical ? 180 : 130); g.closePath(); g.fill();
+    const handle = channelUrl() && channelUrl().split('@')[1] ? '@' + channelUrl().split('@')[1] : 'EN DIRECTO';
+    text(handle.toUpperCase(), 60, vertical ? 66 : 62, vertical ? 44 : 40, CO.ink, 800, 'left', W - 120);
+    // badge EN DIRECTO
+    const by = vertical ? 288 : 195, bl = 'EN DIRECTO'; g.font = font(800, 40); const bw = g.measureText(bl).width;
+    g.fillStyle = CO.red; rrect(g, W / 2 - bw / 2 - 72, by - 38, bw + 114, 76, 38); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(W / 2 - bw / 2 - 42, by, 11, 0, 7); g.fill();
+    text(bl, W / 2 + 6, by, 40, '#fff', 800);
     // titular
-    const titY = vertical ? 300 : 230;
-    text('PARTIDO EN DIRECTO', W / 2, titY, vertical ? 92 : 72, '#c6f432', 800, 'center', W - 80);
-    text('Escanea y velo desde tu móvil', W / 2, titY + (vertical ? 78 : 62), vertical ? 40 : 34, '#8c9ab3', 600);
+    text('PARTIDO EN DIRECTO', W / 2, vertical ? 400 : 270, vertical ? 86 : 54, CO.acc, 800, 'center', W - 70);
     // equipos con escudos
     const logos = await Promise.all([m.home, m.away].map(t => loadImg((teams[t.id] || {}).logo)));
-    const box = vertical ? 220 : 170, cy = vertical ? 560 : 430, xH = W / 2 - (vertical ? 250 : 210), xA = W / 2 + (vertical ? 250 : 210);
+    const box = vertical ? 210 : 150, cy = vertical ? 640 : 430, dx = vertical ? 250 : 205, xH = W / 2 - dx, xA = W / 2 + dx;
     [[m.home, xH, logos[0]], [m.away, xA, logos[1]]].forEach(([t, x, img]) => {
       if (img) { const k = Math.min(box / img.width, box / img.height); g.drawImage(img, x - img.width * k / 2, cy - img.height * k / 2, img.width * k, img.height * k); }
-      else { g.fillStyle = t.color; g.beginPath(); g.arc(x, cy, box / 2.2, 0, 7); g.fill(); text(t.short.toUpperCase(), x, cy, box / 2.4, '#0b1220', 800); }
-      text(t.name.toUpperCase(), x, cy + box / 2 + 48, vertical ? 36 : 30, '#eef2f8', 700, 'center', box + 120);
+      else { g.fillStyle = t.color; g.beginPath(); g.arc(x, cy, box / 2.2, 0, 7); g.fill(); text(t.short.toUpperCase(), x, cy, box / 2.4, '#fff', 800); }
+      text(t.name.toUpperCase(), x, cy + box / 2 + 46, vertical ? 34 : 26, CO.txt, 700, 'center', box + 150);
     });
-    text('VS', W / 2, cy, vertical ? 70 : 56, '#ffffff', 800);
+    text('VS', W / 2, cy, vertical ? 66 : 52, CO.txt, 800);
+    // fecha / lugar / competición
+    let yy = cy + box / 2 + (vertical ? 120 : 92);
+    const when = fmtWhen((live.info || {}).when);
+    if (when) { text(when, W / 2, yy, vertical ? 44 : 34, CO.acc, 800, 'center', W - 120); yy += vertical ? 64 : 48; }
+    const venue = ((live.info || {}).venue || '').trim();
+    if (venue) { text(titleCase(venue), W / 2, yy, vertical ? 34 : 26, CO.sub, 600, 'center', W - 140); yy += 54; }
     const comp = (m.info.comp || '').toUpperCase();
-    if (comp) text(comp, W / 2, cy + box / 2 + (vertical ? 120 : 100), vertical ? 34 : 28, '#c6f432', 700, 'center', W - 120);
+    if (comp && vertical) text(comp, W / 2, yy, 32, CO.txt, 700, 'center', W - 140);
     // panel QR
-    const qs = vertical ? 540 : 360, qx = (W - qs) / 2, qy = vertical ? 980 : 640, pad = 40;
-    g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 30; g.shadowOffsetY = 12;
-    g.fillStyle = '#ffffff'; rrect(g, qx - pad, qy - pad, qs + pad * 2, qs + pad * 2 + 54, 36); g.fill(); g.restore();
+    const qs = vertical ? 520 : 250, qx = (W - qs) / 2, qy = vertical ? 1180 : 690, pad = vertical ? 38 : 30;
+    g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 28; g.shadowOffsetY = 12;
+    g.fillStyle = '#ffffff'; rrect(g, qx - pad, qy - pad, qs + pad * 2, qs + pad * 2 + 54, 38); g.fill(); g.restore();
     const qimg = await loadImg(qrDataURL(liveCardUrl()));
     if (qimg) { g.imageSmoothingEnabled = false; g.drawImage(qimg, qx, qy, qs, qs); g.imageSmoothingEnabled = true; }
-    text('ESCANEA AQUÍ', W / 2, qy + qs + 28, vertical ? 34 : 30, '#0b1220', 800);
+    text('ESCANEA AQUÍ', W / 2, qy + qs + 28, vertical ? 36 : 30, CO.ink, 800);
     // pie
-    text('Hecho con VoleyCam', W / 2, H - (vertical ? 70 : 54), vertical ? 34 : 28, '#c6f432', 700);
+    text('Hecho con VoleyCam', W / 2, H - (vertical ? 76 : 40), vertical ? 34 : 28, CO.acc, 700);
     return c;
   }
   async function shareLiveCard(vertical) {
     toast('Generando cartel…');
     const c = await liveCardImage(vertical);
     const name = `directo_${vertical ? 'vertical' : 'cuadrado'}.png`;
+    const caption = liveCardCaption();
+    try { await navigator.clipboard.writeText(caption); } catch (e) {}
     if (IS_NATIVE && window.SportCamNative && window.SportCamNative.shareImage) {
-      try { window.SportCamNative.shareImage(c.toDataURL('image/png')); return; } catch (e) {}
+      try { window.SportCamNative.shareImage(c.toDataURL('image/png')); toast('Texto copiado: pégalo al publicar'); return; } catch (e) {}
     }
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
     const file = new File([blob], name, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Cartel del directo' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file], text: caption, title: 'Cartel del directo' }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
-    toast('Cartel descargado');
+    toast('Cartel descargado (texto copiado)');
   }
 
   let brkExpiring = 0;
