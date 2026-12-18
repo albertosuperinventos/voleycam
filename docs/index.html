@@ -1421,7 +1421,11 @@ function start() {
     const volley = live.sport === 'volley';
     return `
       ${sec('Compartir', `<div class="card"><button class="primary" style="width:100%" data-act="shareOpen">📱 Enseñar QR / enviar por WhatsApp</button>
-        <p class="muted small" style="margin-bottom:0">QR grande para que lo escaneen desde tu móvil, o envío por WhatsApp a un número que no tienes guardado.</p></div>`)}
+        <p class="muted small" style="margin-bottom:0">QR grande para que lo escaneen desde tu móvil, o envío por WhatsApp a un número que no tienes guardado.</p>
+        <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+          <button data-act="cartelV">📣 Cartel directo · Stories/TikTok</button>
+          <button data-act="cartelSq">📣 Cartel directo · Instagram</button></div>
+        <p class="muted small" style="margin-bottom:0">Imagen con escudos, equipos y QR al directo (a la emisión del partido; si no hay, a tu canal /live).</p></div>`)}
       ${sec('🏆 Liga FAVoley', ligaCard(), 'clasificación y calendario')}
       ${sec('📅 Próximos partidos', plansCard(), 'prepara la semana y carga cada uno de un toque')}
       ${sec('Quién juega', `<div class="card">
@@ -1952,6 +1956,71 @@ function start() {
     toast('Imagen descargada');
   }
 
+  // ---- Cartel del directo para redes (vertical 9:16 y cuadrado 1:1) ----
+  function liveCardUrl() {
+    const yt = status && status.ytVideoId;
+    if (yt) return 'https://youtu.be/' + yt;
+    const ch = channelUrl();
+    if (ch) return ch + '/live';
+    return directoUrl() || ch || '';
+  }
+  function qrDataURL(url) { try { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q.createDataURL(10, 0); } catch (e) { return ''; } }
+  function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  async function liveCardImage(vertical) {
+    const W = 1080, H = vertical ? 1920 : 1080;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    await (document.fonts && document.fonts.ready);
+    g.fillStyle = '#0b1220'; g.fillRect(0, 0, W, H);
+    const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, 'rgba(198,244,50,.12)'); grad.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    const font = (w, px) => `${w} ${px}px 'Barlow Condensed', sans-serif`;
+    const text = (t, x, y, px, col, w = 800, align = 'center', maxW) => { g.font = font(w, px); g.fillStyle = col; g.textAlign = align; g.textBaseline = 'middle'; if (maxW) { const mw = g.measureText(t).width; if (mw > maxW) g.font = font(w, px * maxW / mw); } g.fillText(t, x, y); };
+    const m = matchRecord();
+    // franja lima superior
+    g.fillStyle = '#c6f432'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, 120); g.lineTo(0, vertical ? 180 : 140); g.closePath(); g.fill();
+    text((channelUrl() ? channelUrl().split('@')[1] ? '@' + channelUrl().split('@')[1] : 'EN DIRECTO' : 'EN DIRECTO').toUpperCase(), 60, 68, 48, '#0b1220', 800, 'left', W - 120);
+    // titular
+    const titY = vertical ? 300 : 230;
+    text('PARTIDO EN DIRECTO', W / 2, titY, vertical ? 92 : 72, '#c6f432', 800, 'center', W - 80);
+    text('Escanea y velo desde tu móvil', W / 2, titY + (vertical ? 78 : 62), vertical ? 40 : 34, '#8c9ab3', 600);
+    // equipos con escudos
+    const logos = await Promise.all([m.home, m.away].map(t => loadImg((teams[t.id] || {}).logo)));
+    const box = vertical ? 220 : 170, cy = vertical ? 560 : 430, xH = W / 2 - (vertical ? 250 : 210), xA = W / 2 + (vertical ? 250 : 210);
+    [[m.home, xH, logos[0]], [m.away, xA, logos[1]]].forEach(([t, x, img]) => {
+      if (img) { const k = Math.min(box / img.width, box / img.height); g.drawImage(img, x - img.width * k / 2, cy - img.height * k / 2, img.width * k, img.height * k); }
+      else { g.fillStyle = t.color; g.beginPath(); g.arc(x, cy, box / 2.2, 0, 7); g.fill(); text(t.short.toUpperCase(), x, cy, box / 2.4, '#0b1220', 800); }
+      text(t.name.toUpperCase(), x, cy + box / 2 + 48, vertical ? 36 : 30, '#eef2f8', 700, 'center', box + 120);
+    });
+    text('VS', W / 2, cy, vertical ? 70 : 56, '#ffffff', 800);
+    const comp = (m.info.comp || '').toUpperCase();
+    if (comp) text(comp, W / 2, cy + box / 2 + (vertical ? 120 : 100), vertical ? 34 : 28, '#c6f432', 700, 'center', W - 120);
+    // panel QR
+    const qs = vertical ? 540 : 360, qx = (W - qs) / 2, qy = vertical ? 980 : 640, pad = 40;
+    g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 30; g.shadowOffsetY = 12;
+    g.fillStyle = '#ffffff'; rrect(g, qx - pad, qy - pad, qs + pad * 2, qs + pad * 2 + 54, 36); g.fill(); g.restore();
+    const qimg = await loadImg(qrDataURL(liveCardUrl()));
+    if (qimg) { g.imageSmoothingEnabled = false; g.drawImage(qimg, qx, qy, qs, qs); g.imageSmoothingEnabled = true; }
+    text('ESCANEA AQUÍ', W / 2, qy + qs + 28, vertical ? 34 : 30, '#0b1220', 800);
+    // pie
+    text('Hecho con VoleyCam', W / 2, H - (vertical ? 70 : 54), vertical ? 34 : 28, '#c6f432', 700);
+    return c;
+  }
+  async function shareLiveCard(vertical) {
+    toast('Generando cartel…');
+    const c = await liveCardImage(vertical);
+    const name = `directo_${vertical ? 'vertical' : 'cuadrado'}.png`;
+    if (IS_NATIVE && window.SportCamNative && window.SportCamNative.shareImage) {
+      try { window.SportCamNative.shareImage(c.toDataURL('image/png')); return; } catch (e) {}
+    }
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Cartel del directo' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    toast('Cartel descargado');
+  }
+
   let brkExpiring = 0;
   function tickClock() {
     const el = document.getElementById('clk');
@@ -2159,6 +2228,8 @@ function start() {
         if (!hasData(live)) return toast('No hay resultado que guardar');
         await matchesRef.push(matchRecord()); return toast('Guardado en el historial');
       case 'shareCurrent': return shareRecord(matchRecord());
+      case 'cartelV': return shareLiveCard(true);
+      case 'cartelSq': return shareLiveCard(false);
       case 'shareMatch': return matches[d.id] && shareRecord(matches[d.id]);
       case 'delMatch': if (confirm('¿Borrar este partido del historial?')) matchesRef.child(d.id).remove(); return;
       case 'tmCycle': {
