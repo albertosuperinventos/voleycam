@@ -569,12 +569,50 @@ function start() {
 
   const now = () => Date.now() + offset;
 
+  // ---- Log de sesión: el móvil cámara registra pulsaciones (por cambios de estado) y eventos nativos, y lo sube al terminar ----
+  const SCLOG = []; let scLogSess = 0; let scPrevMarks = null;
+  const scLogHHMMSS = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+  function scLogAdd(tag, msg) { try { SCLOG.push({ t: now(), tag: String(tag || ''), msg: String(msg == null ? '' : msg) }); if (SCLOG.length > 3000) SCLOG.splice(0, SCLOG.length - 3000); } catch (e) {} }
+  const scLogText = () => SCLOG.map(e => `${scLogHHMMSS(e.t)} [${e.tag}] ${e.msg}`).join('\n');
+  window.scLog = (tag, msg) => scLogAdd(tag, msg);
+  window.scLogStart = () => { scLogSess = now(); scLogAdd('sesion', '— inicio —'); };
+  async function scLogUpload() {
+    try {
+      if (!IS_NATIVE) return;
+      const txt = scLogText(); if (!txt) return;
+      await base.child('logs').child(String(scLogSess || now())).set(txt);
+      const all = (await base.child('logs').get()).val() || {};
+      const ks = Object.keys(all).sort();
+      if (ks.length > 20) { const u = {}; ks.slice(0, ks.length - 20).forEach(k => u[k] = null); await base.child('logs').update(u); }
+    } catch (e) {}
+  }
+  window.scLogUpload = scLogUpload;
+  function scLogLive(a, b) {
+    try {
+      if (!a) return;
+      if (a.score && b.score) {
+        if (b.score.h !== a.score.h) scLogAdd('punto', `Local ${b.score.h}-${b.score.a}`);
+        if (b.score.a !== a.score.a) scLogAdd('punto', `Visitante ${b.score.h}-${b.score.a}`);
+      }
+      if (a.sets && b.sets && (b.sets.h !== a.sets.h || b.sets.a !== a.sets.a)) scLogAdd('set', `Sets ${b.sets.h}-${b.sets.a}`);
+      if (a.to && b.to) {
+        if ((b.to.h || 0) > (a.to.h || 0)) scLogAdd('tm', 'Tiempo muerto Local');
+        if ((b.to.a || 0) > (a.to.a || 0)) scLogAdd('tm', 'Tiempo muerto Visitante');
+      }
+      const ab = a.brk || {}, bb = b.brk || {};
+      if (!!bb.show !== !!ab.show || bb.text !== ab.text) scLogAdd('pantalla', bb.show ? `Completa: ${bb.text || bb.kind || ''}` : 'Volver al partido');
+    } catch (e) {}
+  }
+
   db.ref('.info/connected').on('value', s => { connected = !!s.val(); renderHeader(); });
   db.ref('.info/serverTimeOffset').on('value', s => { offset = s.val() || 0; pushNative(); });
   liveRef.on('value', s => {
     loaded = true;
     if (s.val() == null) { liveRef.set(SC.defaultLive()); return; }
-    live = SC.normalize(s.val()); render(); pushNative();
+    const scPrevLive = live;
+    live = SC.normalize(s.val());
+    if (IS_NATIVE) scLogLive(scPrevLive, live);
+    render(); pushNative();
     if (IS_NATIVE) pushInvViewsSoon();
     publishDirectoSoon();
   });
@@ -599,7 +637,7 @@ function start() {
     });
     remoteRef.on('value', s => { try { window.SportCamNative.onRemote(s.val() || 0); } catch (e) {} });
   }
-  marksRef.on('value', s => { marks = s.val() || {}; if (tab !== 'juego' && !compact) render(); pushNative(); });
+  marksRef.on('value', s => { marks = s.val() || {}; if (IS_NATIVE) { if (scPrevMarks) { for (const k in marks) if (!(k in scPrevMarks)) { const m = marks[k] || {}; scLogAdd('jugada', m.label || m.type || m.kind || 'jugada'); } } scPrevMarks = Object.assign({}, marks); } if (tab !== 'juego' && !compact) render(); pushNative(); });
   playersRef.on('value', s => { players = s.val() || {}; if ((tab === 'ajustes' || tab === 'partido') && !compact) render(); pushSquad(); });
   squadRef.on('value', s => { squad = s.val() || {}; if (tab === 'partido' && !compact) render(); pushSquad(); });
   let directo = null;
@@ -1788,6 +1826,7 @@ function start() {
       <p style="margin:0 0 8px">Clave: <code>${esc(KEY)}</code></p>
       ${IS_NATIVE ? `<div class="grid2"><button data-act="copyLink" data-v="${esc(link)}">📋 Copiar enlace</button>
           <button class="primary" data-act="channelApp">📷 Usar canal de otro móvil</button></div>
+        <button data-act="showLog" style="width:100%;margin-top:8px">🪵 Ver / enviar log</button>
         <p class="muted small" style="margin-bottom:0">Para traer aquí lo del otro móvil, escanea el QR de Ajustes de su app o pega su clave. Para el mando en otro móvil, el QR está en Ajustes de esta app.</p>`
       : `<div class="grid2"><button data-act="copyLink" data-v="${esc(link)}">📋 Copiar enlace</button>
           <button data-act="channelWeb">Cambiar canal</button></div>`}
@@ -2250,6 +2289,15 @@ function start() {
       case 'copyLink':
         try { await navigator.clipboard.writeText(v); toast('Enlace copiado'); } catch (e) { prompt('Copia el enlace:', v); }
         return;
+      case 'showLog': {
+        scLogUpload();
+        const txt = scLogText() || '(sin eventos todavía)';
+        try {
+          if (IS_NATIVE && window.SportCamNative && window.SportCamNative.shareText) window.SportCamNative.shareText(txt);
+          else { await navigator.clipboard.writeText(txt); toast('Log copiado'); }
+        } catch (e) { try { await navigator.clipboard.writeText(txt); toast('Log copiado'); } catch (e2) { prompt('Log:', txt); } }
+        return;
+      }
     }
   }
 }

@@ -96,6 +96,7 @@ function render() {
         <div class="acts">
           <button class="primary" data-a="conf" data-c="${esc(code)}">⚙ Configurar</button>
           <button data-a="copy" data-c="${esc(code)}">📋 Copiar datos para el club</button>
+          <button data-a="logs" data-c="${esc(code)}">🪵 Logs</button>
           <button data-a="year" data-c="${esc(code)}">+1 año</button>
           <input type="date" value="${ymd(l.exp)}" data-a="exp" data-c="${esc(code)}" style="width:auto;flex:0">
           <select data-a="max" data-c="${esc(code)}" style="width:auto;flex:0" title="Móviles con la app">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === (l.max || 2) ? 'selected' : ''}>${n} móvil${n > 1 ? 'es' : ''}</option>`).join('')}</select>
@@ -126,6 +127,18 @@ async function act(el) {
   const code = el.dataset.c, l = lic[code]; if (!l) return;
   switch (el.dataset.a) {
     case 'conf': window.open(mandoUrl(l.key), '_blank'); break;
+    case 'logs': {
+      toast('Cargando logs…');
+      const snap = await db.ref('c/' + l.key + '/logs').get();
+      const all = snap.val() || {};
+      const ks = Object.keys(all).sort();
+      if (!ks.length) { toast('Este club no tiene logs todavía'); break; }
+      const body = ks.slice(-10).reverse().map(k => `===== ${fmt(+k) || k} =====\n${all[k]}`).join('\n\n');
+      const w = window.open('', '_blank');
+      if (w) { w.document.title = 'Logs ' + l.club; w.document.body.style.cssText = 'font:13px/1.5 monospace;white-space:pre-wrap;padding:16px;background:#111;color:#ddd'; w.document.body.textContent = 'VoleyCam — ' + l.club + '\n\n' + body; }
+      else prompt('Último log:', all[ks[ks.length - 1]]);
+      break;
+    }
     case 'copy': {
       const txt = `VoleyCam — ${l.club}\nCódigo de licencia: ${code}\nCaduca: ${fmt(l.exp)} · ${l.max || 2} móviles\n\n1. Instala la app VoleyCam.\n2. Al abrirla, escribe el código de licencia.\n3. Conecta tu canal de YouTube.`;
       try { await navigator.clipboard.writeText(txt); toast('Copiado'); } catch (e) { prompt('Copia este texto:', txt); }

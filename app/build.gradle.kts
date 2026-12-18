@@ -10,8 +10,8 @@ android {
     applicationId = "app.superinventos.sportcam"
     minSdk = 29
     targetSdk = 35
-    versionCode = 27
-    versionName = "1.9.10"
+    versionCode = 28
+    versionName = "1.9.11"
   }
 
   buildFeatures {

@@ -100,6 +100,13 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
 
   private fun serverNow() = System.currentTimeMillis() + (overlayState?.serverOffset ?: 0L)
 
+  /** Apunta un evento nativo en el log de sesión (lo guarda la web del mando, que lo sube al terminar). */
+  private fun log(tag: String, msg: String) {
+    val t = tag.replace("'", "")
+    val m = msg.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", " ")
+    runOnUiThread { try { web.evaluateJavascript("window.scLog&&scLog('$t','$m')", null) } catch (_: Exception) {} }
+  }
+
   // Portada (miniatura de YouTube y prepartido)
   @Volatile private var coverData = ""
   @Volatile private var squadJson = ""
@@ -511,7 +518,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
             val err = try { YouTubeClient.setPrivacy(token, id, opts[i]); null } catch (e: Exception) { e.message ?: "error" }
             if (err == null) prefs.ytBroadcastPrivacy = opts[i]
             runOnUiThread {
-              if (err != null) toast("No se pudo cambiar: $err") else confirmLiveDialog()
+              if (err != null) { log("youtube", "privacidad: $err"); toast("No se pudo cambiar: $err") } else confirmLiveDialog()
             }
           }.start()
         }
@@ -535,7 +542,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
           null
         } catch (e: Exception) { e.message ?: "error" }
         runOnUiThread {
-          if (err != null) toast("No se pudo crear la emisión: $err")
+          if (err != null) { log("youtube", "crear emisión: $err"); toast("No se pudo crear la emisión: $err") }
           else { toast("Emisión creada (${privacyName(st.ytPrivacy)}). Empezando…"); startLive(false) }
         }
       }.start()
@@ -588,6 +595,8 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
       toast("No se pudo iniciar: ${e.message}")
       return
     }
+    runOnUiThread { try { web.evaluateJavascript("window.scLogStart&&scLogStart()", null) } catch (_: Exception) {} }
+    log("directo", "EN DIRECTO (${prefs.resolution}, grabación calidad ${prefs.recordQuality})")
     if (liveGrant) { ui.removeCallbacks(liveBeat); ui.postDelayed(liveBeat, 60_000) }
     if (prefs.recordLocal && !s.isRecording) startRecord(auto = true)
     attachOverlay()
@@ -600,6 +609,8 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     stream?.let { if (it.isStreaming) it.stopStream() }
     if (recordAuto) stopRecord()
     updateButtons()
+    log("directo", "PARAR")
+    runOnUiThread { try { web.evaluateJavascript("window.scLogUpload&&scLogUpload()", null) } catch (_: Exception) {} }
   }
 
   private fun toggleRecord() {
@@ -617,11 +628,34 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
       s.startRecord(f.absolutePath) { status ->
         // La grabación empieza de verdad en el primer fotograma clave
         if (status == RecordController.Status.RECORDING) recStartTs = serverNow()
+        log("grabacion", "estado: $status")
         runOnUiThread { updateButtons() }
       }
       recordFile = f; recordAuto = auto; recordSince = System.currentTimeMillis()
+      log("grabacion", "REC iniciada (calidad ${prefs.recordQuality})")
     } catch (e: Exception) {
-      toast("No se pudo grabar: ${e.message}")
+      log("grabacion", "FALLO al iniciar: ${e.message}")
+      // Red de seguridad: si no estamos emitiendo y la calidad no es ya 720p, baja a 720p y reintenta una vez
+      if (!s.isStreaming && prefs.recordQuality != 0) {
+        prefs.recordQuality = 0
+        log("grabacion", "Reintento a 720p")
+        if (prepare()) {
+          attachOverlay()
+          try {
+            recStartTs = serverNow()
+            s.startRecord(f.absolutePath) { status ->
+              if (status == RecordController.Status.RECORDING) recStartTs = serverNow()
+              log("grabacion", "estado: $status")
+              runOnUiThread { updateButtons() }
+            }
+            recordFile = f; recordAuto = auto; recordSince = System.currentTimeMillis()
+            toast("Grabando a 720p")
+          } catch (e2: Exception) {
+            log("grabacion", "FALLO también a 720p: ${e2.message}")
+            toast("No se pudo grabar: ${e2.message}")
+          }
+        } else toast("No se pudo grabar: ${e.message}")
+      } else toast("No se pudo grabar: ${e.message}")
     }
     updateButtons()
   }
@@ -644,6 +678,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
           lastRecording = Highlights.Recording(u, start, end); rememberRecording(u, start, end)
         }
       } finally { savingRecording = false }
+      log("grabacion", if (uri != null) "guardada en galería" else "FALLO al guardar (vídeo vacío o sin permiso)")
       runOnUiThread {
         toast(if (uri != null) "Vídeo guardado en Películas/VoleyCam" else "El vídeo se guardará al volver a abrir la app")
         val n = overlayState?.marks?.count { it.ts in start..end } ?: 0
@@ -692,6 +727,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
 
   override fun onConnectionSuccess() {
     connected = true; reconnecting = false
+    log("conexion", "directo conectado")
     if (liveSince == 0L) { liveSince = System.currentTimeMillis(); liveStartTs = serverNow(); runOnUiThread { postWelcomeChat() } }
     runOnUiThread { updateButtons() }
   }
@@ -701,8 +737,10 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     val s = stream ?: return
     if (wantLive && s.getStreamClient().reTry(RETRY_DELAY_MS, reason)) {
       reconnecting = true
+      log("conexion", "fallo, reintentando: $reason")
       runOnUiThread { updateStatus() }
     } else {
+      log("conexion", "fallo sin reconexión: $reason")
       runOnUiThread {
         if (wantLive) {
           stopLive()
@@ -714,10 +752,12 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
 
   override fun onDisconnect() {
     connected = false
+    log("conexion", "desconectado")
     runOnUiThread { updateStatus() }
   }
 
   override fun onAuthError() {
+    log("conexion", "clave de emisión rechazada")
     runOnUiThread {
       stopLive()
       toast("La plataforma rechazó la clave de emisión")
@@ -893,7 +933,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     withYtToken { token ->
       Thread {
         var msg: String? = null
-        try { msg = work(token) } catch (e: Exception) { msg = e.message ?: "Error con YouTube" }
+        try { msg = work(token) } catch (e: Exception) { msg = e.message ?: "Error con YouTube"; log("youtube", msg ?: "error") }
         try {
           ytPublish(true, YouTubeClient.channelTitle(token), YouTubeClient.listBroadcasts(token), msg.orEmpty())
         } catch (e: Exception) {
@@ -1011,7 +1051,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     tvInfo.setTextColor(ContextCompat.getColor(this, if (lowBat) R.color.live else R.color.text))
     if (lowBat) {
       val step = if (battery <= 10) 10 else 20
-      if (batteryWarned > step) { batteryWarned = step; vibrate(); toast("Batería baja ($battery %). Enchufa el móvil.") }
+      if (batteryWarned > step) { batteryWarned = step; vibrate(); toast("Batería baja ($battery %). Enchufa el móvil."); log("bateria", "baja $battery%") }
     } else if (charging) batteryWarned = 101
     if (dimOverlay.visibility == View.VISIBLE) {
       tvDim.text = "$txt  ${tvInfo.text}\n\nToca para encender la pantalla"
