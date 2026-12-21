@@ -367,3 +367,19 @@ Orden de trabajo: 1 → 2 → 3 → 4-5 → 6 → 7. La APK se le da cuando func
 - Pendiente de la lista 1.9.7 propuesta: equivalencias de equipos, marcador online al cargar partido nuevo, aviso de Compartir sin emisión, avisos de grabación/espacio, botón 📷 escudo en la liga, asistente en la app, plantilla de clientes, torneos/varias competiciones, repo privado + clave nueva.
 - COMPILADO 14/12: App 1.9.8 (code 25). La APK de clientes se firma con CLAVE PROPIA (SHA-1 F5:D3:E6:DA:66:9E:C8:DC:38:AB:B8:D8:C3:66:41:FA:E8:C7:FA:F6), fuera del repo: secretos GitHub CLIENTES_KEYSTORE, CLIENTES_KS_PW, CLIENTES_KS_ALIAS; build.yml la decodifica (quita cabeceras/CR). Firma POR VERSIÓN en build.gradle (la del buildType tenía prioridad). Verificado con /tmp/apksig.py: clientes=clave nueva, Albert=sportcam sin cambios. Nueva SHA-1 añadida como cliente OAuth Android en Google Cloud voleycam-clientes (confirmar). La APK de clientes antigua (clave sportcam) hay que DESINSTALARLA antes de instalar la nueva.
 - PENDIENTE: ofuscar (R8) solo clientes sin tocar Albert (la ofuscación es por buildType; requiere config aparte con cuidado del puente JavascriptInterface); repo privado.
+
+## Torneo de federaciones andaluzas — directos (planteado 21/12, sin compilar)
+Contexto: próximamente un torneo de federaciones andaluzas; Albert quiere varias opciones para los directos.
+
+- DESCARTADO (opción 1): APK "torneo" para que OTRA persona emita al canal de Albert (clave de canal temporal horneada en una build sin licencia, basada en edición albert, + "modo clave manual" para pegar/hornear una clave RTMP y emitir sin OAuth). Se descarta: Albert lo hará con su segundo móvil.
+
+- ACORDADO (opción 2): emitir DOS partidos a la vez desde DOS móviles, con la cuenta de Albert y todas las mejoras.
+  - Problema hoy: `ensureStream` (YouTubeClient.kt) busca/crea UNA sola emisión reutilizable (título "SportCam", isReusable=true) y todas las emisiones se enlazan a ese mismo stream y misma clave RTMP. Dos móviles a la vez empujarían a la misma clave → chocan (YouTube no deja dos codificadores en un mismo stream).
+  - A construir: que cada móvil use SU PROPIO stream (clave RTMP propia). Opción: título de stream por dispositivo en ensureStream ("VoleyCam-A"/"VoleyCam-B" o derivado de la clave de canal del móvil), o crear un stream por emisión.
+  - Dentro de topes de YouTube: 10 directos por canal, 3 por clave. 2 simultáneos OK.
+  - Ya correcto (no tocar): cada móvil tiene su clave de canal propia (se crea sola) → dos marcadores separados, cada uno con su mando/web; miniatura, descripción y chat siguen (es su cuenta).
+
+- EN ESPERA (opción 3, hasta que Albert lo indique): torneo compartido con la academia (edición clientes, OTRA base Firebase).
+  - Las bases albert (voleycam-6d692) y clientes (voleycam-clientes) NO comparten datos.
+  - Para que el cuadro (partidos + cruces) aparezca en ambas apps: o A) escribir el torneo en las dos bases (clave de Albert en la suya + clave de academia en clientes), o B) publicarlo en un sitio común (JSON/nodo) y añadir a las apps "importar torneo por código" a sus `plans`.
+  - Falta: generador del cuadro (grupos + cruces) que escriba en `plans`.
