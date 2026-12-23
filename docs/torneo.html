@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1630">
+<title>Torneo · VoleyCam</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800;900&family=Barlow:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:linear-gradient(#0b1630,#070d20);color:#fff;font:500 16px/1.35 Barlow,system-ui,sans-serif}
+main{max-width:620px;margin:0 auto;padding:16px 14px 40px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.brand{font:800 24px Barlow}.brand span{color:#ffc629}
+.upd{color:#6f80a6;font-size:12px;text-align:right}
+h1{font:900 clamp(18px,5vw,24px)/1.1 'Barlow Condensed',sans-serif;margin:12px 0 4px;color:#fff}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.tab{background:#ffffff14;border:0;border-radius:11px;padding:9px 14px;color:#c9d4ee;font:700 14px Barlow;cursor:pointer}
+.tab.on{background:#ffc629;color:#1b2033}
+.sub{display:flex;gap:8px;margin:6px 0 14px}
+.sub .tab{flex:1;text-align:center}
+table{width:100%;border-collapse:collapse;background:#ffffff0d;border-radius:14px;overflow:hidden}
+th,td{padding:9px 6px;text-align:center;font-size:14px}
+th{background:#ffffff14;color:#9fb0d6;font:700 12px Barlow;text-transform:uppercase;letter-spacing:.5px}
+td.eq,th.eq{text-align:left;font-weight:700}
+tbody tr:nth-child(even){background:#ffffff08}
+td.pos{color:#ffc629;font:900 16px 'Barlow Condensed',sans-serif;width:28px}
+td.pts{font:900 16px 'Barlow Condensed',sans-serif}
+.cap{color:#6f80a6;font-size:11px;margin:6px 2px 0;text-align:right}
+.jor{color:#ffc629;font:800 15px 'Barlow Condensed',sans-serif;letter-spacing:1px;margin:16px 2px 8px;text-transform:uppercase}
+.mt{background:#ffffff0d;border-radius:14px;padding:12px;margin-bottom:10px}
+.mt .mh{display:flex;justify-content:space-between;align-items:center;color:#9fb0d6;font-size:12px;margin-bottom:8px}
+.mt .est{border-radius:10px;padding:2px 9px;font-weight:800;font-size:11px;background:#2a3a63;color:#c9d4ee}
+.mt .est.vivo{background:#e23b3b;color:#fff}.mt .est.fin{background:#1f7a46;color:#fff}
+.mt .row{display:flex;align-items:center;gap:10px;padding:5px 0}
+.mt .row img{width:30px;height:30px;object-fit:contain;flex:0 0 auto}
+.mt .row .n{flex:1;min-width:0;font-weight:700;font-size:15px;overflow-wrap:break-word}
+.mt .row .sc{font:900 22px 'Barlow Condensed',sans-serif;min-width:26px;text-align:center}
+.mt .sede{color:#6f80a6;font-size:12px;margin-top:6px}
+.gate{text-align:center;padding-top:70px;color:#c9d4ee}
+.list a{display:block;background:#ffffff12;border-radius:12px;padding:14px;margin:8px 0;color:#fff;text-decoration:none;font-weight:700}
+.back{display:inline-block;margin:14px 0 0;color:#9fb0d6;text-decoration:none;font-size:14px}
+</style>
+</head>
+<body>
+<main id="app"><div class="gate"><div class="brand">Voley<span>Cam</span></div><p style="margin-top:12px">Cargando…</p></div></main>
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+(function () {
+  const $app = document.getElementById('app');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safeImg = s => /^https:\/\/favoley\.net\//.test(String(s || '')) ? s : '';
+  const q = new URLSearchParams(location.search);
+  const ID = (q.get('id') || '').replace(/[^\d]/g, '');
+  const cfg = window.SPORTCAM_FIREBASE || {};
+  const gate = m => { $app.innerHTML = `<div class="gate"><div class="brand">Voley<span>Cam</span></div><p style="margin-top:12px">${m}</p></div>`; };
+  if (!cfg.databaseURL) return gate('Falta la configuración.');
+  firebase.initializeApp(cfg);
+  const db = firebase.database();
+
+  let state = { gkey: null, sub: 'clasificacion' };
+
+  function hace(ms) {
+    if (!ms) return '';
+    const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+    if (s < 90) return 'actualizado hace ' + s + ' s';
+    return 'actualizado hace ' + Math.round(s / 60) + ' min';
+  }
+
+  // --- Índice de torneos activos (cuando no se pasa ?id=) ---
+  function indice() {
+    db.ref('torneos').once('value').then(s => {
+      const all = s.val() || {};
+      const act = Object.keys(all).filter(k => all[k] && all[k].activo);
+      if (!act.length) return gate('No hay ningún torneo activo ahora mismo.');
+      if (act.length === 1) { location.replace('torneo.html?id=' + act[0]); return; }
+      let h = `<div class="top"><div class="brand">Voley<span>Cam</span></div></div><h1>Torneos</h1><div class="list">`;
+      act.forEach(k => { h += `<a href="torneo.html?id=${esc(k)}">🏆 ${esc(all[k].nombre || k)}</a>`; });
+      $app.innerHTML = h + '</div>';
+    }, () => gate('No se pudo conectar.'));
+  }
+
+  function render(t) {
+    if (!t) return gate('Todavía no hay datos de este torneo. Esta página se actualizará sola.');
+    const grupos = t.grupos || {};
+    const keys = Object.keys(grupos);
+    if (!keys.length) return gate('Torneo sin grupos todavía.');
+    if (!state.gkey || !grupos[state.gkey]) state.gkey = keys[0];
+    const g = grupos[state.gkey];
+
+    let h = `<div class="top"><div class="brand">Voley<span>Cam</span></div><div class="upd">${esc(hace(t.actualizado))}</div></div>`;
+    h += `<h1>${esc(t.nombre || 'Torneo')}</h1>`;
+
+    h += `<div class="tabs">` + keys.map(k =>
+      `<button class="tab ${k === state.gkey ? 'on' : ''}" data-g="${esc(k)}">${esc(grupos[k].nombre || k)}</button>`).join('') + `</div>`;
+
+    h += `<div class="sub">
+      <button class="tab ${state.sub === 'clasificacion' ? 'on' : ''}" data-s="clasificacion">Clasificación</button>
+      <button class="tab ${state.sub === 'calendario' ? 'on' : ''}" data-s="calendario">Calendario</button></div>`;
+
+    if (state.sub === 'clasificacion') h += tablaClas(g.clasificacion || []);
+    else h += listaCal(g.calendario || []);
+
+    h += `<a class="back" href="https://favoley.net" target="_blank" rel="noopener">Datos de favoley.net ↗</a>`;
+    $app.innerHTML = h;
+
+    $app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { state.gkey = b.dataset.g; render(LAST); });
+    $app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { state.sub = b.dataset.s; render(LAST); });
+  }
+
+  function tablaClas(rows) {
+    if (!rows.length) return `<p class="gate" style="padding-top:24px">Sin clasificación todavía.</p>`;
+    let h = `<table><thead><tr><th>#</th><th class="eq">Equipo</th><th>Pts</th><th>PJ</th><th>PG</th><th>PP</th><th>SF</th><th>SC</th></tr></thead><tbody>`;
+    rows.forEach(r => {
+      h += `<tr><td class="pos">${esc(r.pos)}</td><td class="eq">${esc(r.equipo)}</td>
+        <td class="pts">${esc(r.pts)}</td><td>${esc(r.pj)}</td><td>${esc(r.pg)}</td><td>${esc(r.pp)}</td>
+        <td>${esc(r.sf)}</td><td>${esc(r.sc)}</td></tr>`;
+    });
+    return h + `</tbody></table><div class="cap">Pts puntos · PJ jugados · PG ganados · PP perdidos · SF/SC sets</div>`;
+  }
+
+  function fila(e) {
+    const img = safeImg(e && e.logo);
+    const sc = (e && e.sets && e.sets !== '–' && e.sets !== '-') ? esc(e.sets) : '';
+    return `<div class="row">${img ? `<img src="${esc(img)}" alt="">` : ''}<span class="n">${esc((e && e.nombre) || '')}</span><span class="sc">${sc || '·'}</span></div>`;
+  }
+
+  function listaCal(parts) {
+    if (!parts.length) return `<p class="gate" style="padding-top:24px">Sin calendario todavía.</p>`;
+    let h = '', jor = null;
+    parts.forEach(p => {
+      if (p.jornada && p.jornada !== jor) { jor = p.jornada; h += `<div class="jor">${esc(jor)}</div>`; }
+      const est = (p.estado || '').toLowerCase();
+      const cls = /final|jugad/.test(est) ? 'fin' : /juego|vivo|directo|curso/.test(est) ? 'vivo' : '';
+      h += `<div class="mt"><div class="mh"><span>${esc(p.cuando || '')}</span><span class="est ${cls}">${esc(p.estado || '')}</span></div>
+        ${fila(p.local)}${fila(p.visitante)}
+        ${p.sede ? `<div class="sede">${esc(p.sede)}</div>` : ''}</div>`;
+    });
+    return h;
+  }
+
+  let LAST = null;
+  if (!ID) { indice(); return; }
+  db.ref('torneos/' + ID).on('value', s => { LAST = s.val(); render(LAST); }, () => gate('No se pudo conectar.'));
+})();
+</script>
+</body>
+</html>
