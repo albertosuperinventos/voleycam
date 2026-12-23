@@ -70,15 +70,22 @@ object YouTubeClient {
       st.optString("privacyStatus"), st.optString("lifeCycleStatus"), cd.optString("boundStreamId"))
   }
 
-  /** Emisión reutilizable "SportCam": la crea si no existe. */
-  fun ensureStream(token: String): Stream {
+  /** Borra una emisión de YouTube (el partido programado). */
+  fun deleteBroadcast(token: String, id: String) {
+    call(token, "DELETE", "liveBroadcasts?id=${enc(id)}")
+  }
+
+  /** Emisión reutilizable: la crea si no existe. Cada dispositivo usa su propio
+   *  título (p. ej. "VoleyCam-ab12") para poder emitir varios partidos a la vez
+   *  con la misma cuenta sin que choquen en la misma clave RTMP. */
+  fun ensureStream(token: String, title: String = STREAM_TITLE): Stream {
     val items = call(token, "GET", "liveStreams?part=id,snippet,cdn&mine=true&maxResults=50").optJSONArray("items") ?: JSONArray()
     for (i in 0 until items.length()) {
       val s = items.getJSONObject(i)
-      if (s.optJSONObject("snippet")?.optString("title") == STREAM_TITLE) return toStream(s)
+      if (s.optJSONObject("snippet")?.optString("title") == title) return toStream(s)
     }
     val body = JSONObject()
-      .put("snippet", JSONObject().put("title", STREAM_TITLE))
+      .put("snippet", JSONObject().put("title", title))
       .put("cdn", JSONObject().put("ingestionType", "rtmp").put("resolution", "variable").put("frameRate", "variable"))
       .put("contentDetails", JSONObject().put("isReusable", true))
     return toStream(call(token, "POST", "liveStreams?part=snippet,cdn,contentDetails", body))

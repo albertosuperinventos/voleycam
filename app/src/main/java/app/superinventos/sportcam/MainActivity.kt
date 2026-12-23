@@ -107,6 +107,10 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     runOnUiThread { try { web.evaluateJavascript("window.scLog&&scLog('$t','$m')", null) } catch (_: Exception) {} }
   }
 
+  /** Título del liveStream propio de ESTE móvil (derivado de la clave de canal),
+   *  para emitir varios partidos a la vez con la misma cuenta sin chocar. */
+  private fun streamTitle(): String = "VoleyCam-" + prefs.channelKey.takeLast(4)
+
   // Portada (miniatura de YouTube y prepartido)
   @Volatile private var coverData = ""
   @Volatile private var squadJson = ""
@@ -534,7 +538,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     withYtToken { token ->
       Thread {
         val err = try {
-          val s = YouTubeClient.ensureStream(token)
+          val s = YouTubeClient.ensureStream(token, streamTitle())
           val id = YouTubeClient.createBroadcast(token, title, st.ytDesc, startIso, st.ytPrivacy, s.id, st.ytKids)
           prefs.platform = Prefs.PLATFORM_YOUTUBE; prefs.youtubeKey = s.key; prefs.ytBroadcastId = id
           prefs.ytBroadcastTitle = title; prefs.ytBroadcastPrivacy = st.ytPrivacy; prefs.ytBroadcastStatus = "created"
@@ -958,7 +962,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
 
   /** Usa la emisión: la asocia a la emisión VoleyCam y guarda su clave en Ajustes. */
   private fun ytSelect(token: String, broadcastId: String) {
-    val st = YouTubeClient.ensureStream(token)
+    val st = YouTubeClient.ensureStream(token, streamTitle())
     YouTubeClient.bind(token, broadcastId, st.id)
     prefs.platform = Prefs.PLATFORM_YOUTUBE
     prefs.youtubeKey = st.key
@@ -2109,7 +2113,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
       ui.post {
         ytRun { token ->
           val o = JSONObject(json)
-          val st = YouTubeClient.ensureStream(token)
+          val st = YouTubeClient.ensureStream(token, streamTitle())
           val id = YouTubeClient.createBroadcast(token, o.getString("title"), o.optString("desc"), o.getString("when"), o.optString("privacy", "unlisted"), st.id, o.optBoolean("kids"))
           prefs.platform = Prefs.PLATFORM_YOUTUBE; prefs.youtubeKey = st.key; prefs.ytBroadcastId = id
           prefs.ytBroadcastTitle = o.getString("title"); prefs.ytBroadcastPrivacy = o.optString("privacy", "unlisted"); prefs.ytBroadcastStatus = "created"
@@ -2126,6 +2130,18 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     @JavascriptInterface
     fun ytUse(id: String) {
       ui.post { ytRun { token -> ytSelect(token, id); "Emisión seleccionada: la app emitirá en ella." } }
+    }
+
+    /** Borra una emisión programada de YouTube. Si era la seleccionada, la deselecciona. */
+    @JavascriptInterface
+    fun ytDelete(id: String) {
+      ui.post {
+        ytRun { token ->
+          YouTubeClient.deleteBroadcast(token, id)
+          if (prefs.ytBroadcastId == id) { prefs.ytBroadcastId = ""; prefs.ytBroadcastStatus = "" }
+          "Emisión borrada de YouTube."
+        }
+      }
     }
 
     @JavascriptInterface

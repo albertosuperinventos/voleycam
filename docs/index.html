@@ -1409,7 +1409,7 @@ function start() {
         <div class="optrow" style="border-top:0;margin-top:4px"><span>Contenido para niños<br><span class="muted small">Si lo activas, YouTube quita el chat y los comentarios</span></span>${sw(!!live.info.kids, 'ytKids')}</div>
         <p class="muted small">Título, descripción y fecha salen de "Datos del partido"${cover ? '; la portada se pone como miniatura' : ''}.</p>
         <button class="primary" style="width:100%" data-act="ytCreate">📅 Crear emisión programada</button>
-        ${upcoming.length ? `<label>Próximas</label>${upcoming.map(b => row(b, `<button data-act="ytUse" data-id="${esc(b.id)}">Usar esta</button>`)).join('')}` : ''}
+        ${upcoming.length ? `<label>Próximas</label>${upcoming.map(b => row(b, `<button data-act="ytUse" data-id="${esc(b.id)}">Usar esta</button><button class="danger" data-act="ytDelete" data-id="${esc(b.id)}" data-t="${esc(b.title || '')}">✕</button>`)).join('')}` : ''}
         ${old.length ? `<p><button class="ghost" style="width:100%" data-act="ytOld">${ytShowOld ? 'Ocultar anteriores' : `Ver anteriores (${old.length})`}</button></p>
           ${ytShowOld ? old.map(b => row(b, `<button data-act="ytDesc" data-id="${esc(b.id)}">Act. descripción</button>`)).join('') : ''}` : ''}
       ` : ''}
@@ -2244,8 +2244,24 @@ function start() {
       }
       case 'planSave': if (!live.info.when) return toast('Pon primero la fecha y hora en Datos del partido'); return savePlan();
       case 'planLoad': return loadPlan(v);
-      case 'planDel': if (confirm('¿Quitar este partido de la lista?\n(La emisión de YouTube no se borra.)')) plansRef.child(v).remove(); return;
+      case 'planDel': {
+        const p = plans[v];
+        let b = null;
+        if (IS_NATIVE && p && p.when) {
+          const t = new Date(p.when).getTime();
+          b = (ytState.broadcasts || []).find(x => x.startIso && Math.abs(new Date(x.startIso).getTime() - t) < 60000);
+        }
+        if (b) {
+          if (!confirm('¿Quitar este partido de la lista?')) return;
+          plansRef.child(v).remove();
+          if (confirm('¿Borrar también su emisión de YouTube?\n' + (b.title || ''))) { try { window.SportCamNative.ytDelete(b.id); toast('Borrando emisión…'); } catch (e) {} }
+        } else {
+          if (confirm('¿Quitar este partido de la lista?' + (IS_NATIVE ? '\n(La emisión de YouTube no se borra.)' : ''))) plansRef.child(v).remove();
+        }
+        return;
+      }
       case 'ytUse': try { window.SportCamNative.ytUse(d.id); } catch (e) {} return;
+      case 'ytDelete': if (confirm('¿Borrar esta emisión de YouTube?\n' + (d.t || '') + '\nNo se puede deshacer.')) { try { window.SportCamNative.ytDelete(d.id); toast('Borrando emisión…'); } catch (e) {} } return;
       case 'ytDesc': try { window.SportCamNative.ytUpdateDesc(d.id, ytTexts().desc); } catch (e) {} return;
       case 'copyTitle': return copyText(ytTexts().title, 'Título copiado');
       case 'copyDesc': return copyText(ytTexts().desc, 'Descripción copiada');
