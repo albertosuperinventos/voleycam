@@ -36,6 +36,7 @@ td.pts{font:900 16px 'Barlow Condensed',sans-serif}
 .mt .row img{width:30px;height:30px;object-fit:contain;flex:0 0 auto}
 .mt .row .n{flex:1;min-width:0;font-weight:700;font-size:15px;overflow-wrap:break-word}
 .mt .row .sc{font:900 22px 'Barlow Condensed',sans-serif;min-width:26px;text-align:center}
+.mt .parc{color:#9fb0d6;font-size:13px;font-weight:700;text-align:center;margin-top:6px;letter-spacing:.3px}
 .mt .sede{color:#6f80a6;font-size:12px;margin-top:6px}
 .gate{text-align:center;padding-top:70px;color:#c9d4ee}
 .list a{display:block;background:#ffffff12;border-radius:12px;padding:14px;margin:8px 0;color:#fff;text-decoration:none;font-weight:700}
@@ -121,9 +122,10 @@ td.pts{font:900 16px 'Barlow Condensed',sans-serif}
     return h + `</tbody></table><div class="cap">Pts puntos · PJ jugados · PG ganados · PP perdidos · SF/SC sets</div>`;
   }
 
-  function fila(e) {
+  function fila(e, score) {
     const img = safeImg(e && e.logo);
-    const sc = (e && e.sets && e.sets !== '–' && e.sets !== '-') ? esc(e.sets) : '';
+    const s = (score == null ? ((e && e.sets) || '') : score);
+    const sc = (s !== '' && s !== '–' && s !== '-') ? esc(s) : '';
     return `<div class="row">${img ? `<img src="${esc(img)}" alt="">` : ''}<span class="n">${esc((e && e.nombre) || '')}</span><span class="sc">${sc || '·'}</span></div>`;
   }
 
@@ -134,8 +136,12 @@ td.pts{font:900 16px 'Barlow Condensed',sans-serif}
       if (p.jornada && p.jornada !== jor) { jor = p.jornada; h += `<div class="jor">${esc(jor)}</div>`; }
       const est = (p.estado || '').toLowerCase();
       const cls = /final|jugad/.test(est) ? 'fin' : /juego|vivo|directo|curso/.test(est) ? 'vivo' : '';
+      const sl = p.sets_local != null ? p.sets_local : (p.local && p.local.sets);
+      const sv = p.sets_visitante != null ? p.sets_visitante : (p.visitante && p.visitante.sets);
+      const parc = Array.isArray(p.parciales) && p.parciales.length
+        ? `<div class="parc">${p.parciales.map(x => esc((x.local == null ? '' : x.local) + '-' + (x.visitante == null ? '' : x.visitante))).join(' · ')}</div>` : '';
       h += `<div class="mt"><div class="mh"><span>${esc(p.cuando || '')}</span><span class="est ${cls}">${esc(p.estado || '')}</span></div>
-        ${fila(p.local)}${fila(p.visitante)}
+        ${fila(p.local, sl)}${fila(p.visitante, sv)}${parc}
         ${p.sede ? `<div class="sede">${esc(p.sede)}</div>` : ''}</div>`;
     });
     return h;

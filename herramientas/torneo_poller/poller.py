@@ -32,6 +32,7 @@ import firebase_admin
 from firebase_admin import credentials, db
 
 BASE = "https://favoley.net/publico/seccion.php"
+DETALLE = "https://favoley.net/publico/competicion_partido_datos.php"
 DB_URL = "https://voleycam-6d692-default-rtdb.europe-west1.firebasedatabase.app"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SA_PATH = os.path.join(HERE, "serviceAccount.json")
@@ -146,6 +147,35 @@ def jornadas_de(html):
     return nums or [None]
 
 
+def detalle_partido(pid):
+    """Marcador en vivo de un partido (sets + parciales). SOLO marcador:
+    nunca se guardan plantillas ni designaciones (nombres de personas)."""
+    if not pid:
+        return None
+    try:
+        r = session.get(DETALLE, params={"id": pid}, timeout=20,
+                        headers={"X-Requested-With": "XMLHttpRequest"})
+        j = r.json()
+        d = (j or {}).get("datos") or {}
+        p = d.get("partido") or {}
+        parc = []
+        for s in (d.get("parciales") or []):
+            parc.append({
+                "set": s.get("numero_set"),
+                "local": s.get("puntos_local"),
+                "visitante": s.get("puntos_visitante"),
+            })
+        return {
+            "estado": p.get("estado", ""),
+            "sets_local": p.get("sets_local"),
+            "sets_visitante": p.get("sets_visitante"),
+            "parciales": parc,
+        }
+    except Exception as e:
+        log("  error detalle", pid, e)
+        return None
+
+
 def recolecta_grupo(tid, g):
     """Clasificacion + calendario de un grupo (fase, grupo)."""
     base = {"seccion": "competicion", "id": tid, "fase": g["fase"], "grupo": g["grupo"]}
@@ -160,6 +190,18 @@ def recolecta_grupo(tid, g):
             h = html_ca if j is None else fetch({**base, "vista": "calendario", "jornada": j})
             if h:
                 calendario.extend(parse_partidos(h))
+
+    # Marcador en vivo: solo de partidos que no sean "próximo"
+    for p in calendario:
+        est = (p.get("estado") or "").lower()
+        if p.get("id") and not est.startswith("pr"):
+            d = detalle_partido(p["id"])
+            if d:
+                p["parciales"] = d["parciales"]
+                if d.get("sets_local") is not None:
+                    p["sets_local"] = d["sets_local"]
+                if d.get("sets_visitante") is not None:
+                    p["sets_visitante"] = d["sets_visitante"]
 
     return {
         "nombre": g.get("nombre", f"Fase {g['fase']} grupo {g['grupo']}"),
