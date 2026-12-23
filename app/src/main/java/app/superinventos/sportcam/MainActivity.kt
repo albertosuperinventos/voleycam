@@ -1185,6 +1185,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     val gLines = if (st.isVolley) emptyMap() else goalLines(st, marks)
     if (ranges.isEmpty()) { toast("No hay jugadas marcadas en la última grabación"); return false }
     makingHighlights = true
+    log("resumen", "montaje inicio: " + ranges.keys.joinToString(", "))
     summariesDone = onDone
     madeUris.clear(); madeKeys.clear()
     val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
@@ -1319,6 +1320,9 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
   private fun finishSummaries(results: List<String>) {
     makingHighlights = false
     progress(null)
+    // El montaje corre después de PARAR, así que lo volcamos al log y lo subimos
+    results.forEach { log("resumen", it.trim()) }
+    runOnUiThread { try { web.evaluateJavascript("window.scLogUpload&&scLogUpload()", null) } catch (_: Exception) {} }
     summariesDone?.let { cb -> summariesDone = null; cb(madeUris.toList(), results); return }
     AlertDialog.Builder(this)
       .setTitle("Resúmenes guardados en Películas/VoleyCam")

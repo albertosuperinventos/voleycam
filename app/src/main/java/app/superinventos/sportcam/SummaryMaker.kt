@@ -98,7 +98,8 @@ object SummaryMaker {
     r.renderIntro(st, subtitle, bmp, withTitle = true); val intro = save("portada.png")
     r.renderIntro(st, subtitle, bmp, withTitle = false); val introNo = save("portada_sin_titulo.png")
     r.renderTitle(bmp); val title = save("titulo.png")
-    val sp = st.sponsors.mapIndexed { i, s -> r.renderSponsorSlide(s, bmp); save("patro_$i.png") }
+    // Una sola diapositiva con TODOS los patrocinadores (en rejilla)
+    val sp = if (st.sponsors.isEmpty()) emptyList() else { r.renderSponsorsGrid(st.sponsors, bmp); listOf(save("patro_0.png")) }
     bmp.recycle()
     return Slides(intro, introNo, title, sp)
   }

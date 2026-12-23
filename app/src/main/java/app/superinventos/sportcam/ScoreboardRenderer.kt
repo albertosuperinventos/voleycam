@@ -573,6 +573,30 @@ class ScoreboardRenderer(val width: Int, val height: Int) {
     return bmp
   }
 
+  /** Una sola diapositiva con TODOS los patrocinadores en rejilla, cada uno en
+   *  tarjeta blanca para que se vean logos oscuros o con transparencia. */
+  fun renderSponsorsGrid(sps: List<Sponsor>, bmp: Bitmap): Bitmap {
+    bmp.eraseColor(ink)
+    val c = Canvas(bmp)
+    rect(c, 0f, 0f, width.toFloat(), height.toFloat(), fullBg)
+    val n = sps.size
+    if (n == 0) return bmp
+    if (n == 1) { drawFullSponsor(c, sps[0]); return bmp }
+    val cols = if (n <= 4) 2 else 3
+    val rows = (n + cols - 1) / cols
+    val mX = d(70f); val mTop = d(70f); val mBot = d(70f); val gap = d(22f)
+    val cellW = (width - 2 * mX - (cols - 1) * gap) / cols
+    val cellH = (height - mTop - mBot - (rows - 1) * gap) / rows
+    for (i in sps.indices) {
+      val x0 = mX + (i % cols) * (cellW + gap)
+      val y0 = mTop + (i / cols) * (cellH + gap)
+      rect(c, x0, y0, x0 + cellW, y0 + cellH, Color.WHITE, d(14f))
+      val sp = sps[i]
+      drawLogoFit(c, sp.logo.ifBlank { sp.full }, RectF(x0 + d(18f), y0 + d(16f), x0 + cellW - d(18f), y0 + cellH - d(16f)))
+    }
+    return bmp
+  }
+
   private val replayRect = RectF()
 
   /** Repetición: el fotograma guardado a toda pantalla y el rótulo REPETICIÓN. */
