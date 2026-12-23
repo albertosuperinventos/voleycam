@@ -1,0 +1,16 @@
+{
+  "_comment": "Torneos que la Pi vuelca a Firebase. activo=false para apagar uno sin borrarlo. grupo 192=masculino, 193=femenino en el juvenil. Las fases 'Puestos NxN' son eliminatorias (solo calendario, sin clasificacion) y se pueden anadir igual si se quieren mostrar.",
+  "torneos": [
+    {
+      "id": 1392,
+      "nombre": "XXXVIII Torneo Herdugo \u00b7 Selecciones Provinciales Juveniles",
+      "activo": true,
+      "grupos": [
+        { "clave": "mas_a", "nombre": "Grupo A Masculino", "fase": 275, "grupo": 192 },
+        { "clave": "mas_b", "nombre": "Grupo B Masculino", "fase": 276, "grupo": 192 },
+        { "clave": "fem_a", "nombre": "Grupo A Femenino", "fase": 283, "grupo": 193 },
+        { "clave": "fem_b", "nombre": "Grupo B Femenino", "fase": 284, "grupo": 193 }
+      ]
+    }
+  ]
+}

@@ -27,6 +27,7 @@ main{max-width:520px;margin:0 auto;padding:16px 16px 32px}
 .e{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #ffffff12}.e:last-child{border:0}
 .e .m{width:52px;font:900 20px 'Barlow Condensed',sans-serif;color:#ffc629}.e.x{color:#ffffff88;text-decoration:line-through}
 a.yt{display:block;margin-top:16px;background:#ff0033;border-radius:12px;padding:14px;text-align:center;font-weight:800;color:#fff;text-decoration:none}
+a.tor{display:block;margin-top:10px;background:#ffc629;border-radius:12px;padding:14px;text-align:center;font-weight:800;color:#1b2033;text-decoration:none}
 .foot{text-align:center;color:#6f80a6;font-size:12px;margin-top:12px}
 .gate{text-align:center;padding-top:80px;color:#c9d4ee}
 .sp{margin-top:16px;background:#fff;border-radius:14px;padding:10px 14px 14px;text-align:center;min-height:0}.sp:empty{display:none}
@@ -68,6 +69,15 @@ body.hasbrand{padding-bottom:64px}
   const now = () => Date.now() + offset;
   db.ref('.info/serverTimeOffset').on('value', s => { offset = s.val() || 0; });
   db.ref('pub/' + T).on('value', s => { data = s.val(); render(); }, () => gate('No se pudo conectar.'));
+  // Botón del torneo: solo si hay alguno activo en Firebase (lo alimenta la Raspberry)
+  let torneoBtn = '';
+  db.ref('torneos').once('value').then(s => {
+    const all = s.val() || {};
+    const act = Object.keys(all).filter(k => all[k] && all[k].activo);
+    if (act.length === 1) torneoBtn = `<a class="tor" href="torneo.html?id=${esc(act[0])}">🏆 ${esc(all[act[0]].nombre || 'Resultados del torneo')}</a>`;
+    else if (act.length > 1) torneoBtn = `<a class="tor" href="torneo.html">🏆 Resultados de los torneos</a>`;
+    if (data) render();
+  }, () => {});
   // Patrocinadores: van pasando solos en la banda de abajo
   let spIdx = 0;
   setInterval(() => { const n = data && Array.isArray(data.spons) ? data.spons.length : 0; if (n > 1) { spIdx = (spIdx + 1) % n; showSpons(); } }, 5000);
@@ -129,6 +139,7 @@ body.hasbrand{padding-bottom:64px}
     }
     if (v.yt && /^[\w-]{6,20}$/.test(v.yt)) h += `<a class="yt" href="https://youtu.be/${v.yt}" target="_blank" rel="noopener">▶ Ver el vídeo en YouTube</a>`;
     else if (!v.finished && v.channel && /^https:\/\/(www\.)?youtube\.com\//.test(v.channel)) h += `<a class="yt" href="${esc(v.channel)}/live" target="_blank" rel="noopener">▶ Ver el directo en YouTube</a>`;
+    h += torneoBtn;
     const nx = data.next;
     if (nx && nx.home && nx.away) {
       const tc = n => esc(String(n || '').toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()));
