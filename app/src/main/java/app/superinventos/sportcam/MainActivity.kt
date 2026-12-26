@@ -2009,7 +2009,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     /** Liga FAVoley: lee páginas de favoley.net (la web no permite leerlas desde el mando por CORS).
      *  Solo favoley.net. Con image=true devuelve el escudo reducido como data URL. Respuesta en scFv(id, ok, datos). */
     @JavascriptInterface
-    fun fvGet(reqId: String, url: String, image: Boolean) {
+    fun fvGet(reqId: String, url: String, image: Boolean, xhr: Boolean) {
       Thread {
         var ok = false
         var out: String
@@ -2019,6 +2019,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
           val c = u.openConnection() as java.net.HttpURLConnection
           c.connectTimeout = 10000; c.readTimeout = 20000
           c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) VoleyCam")
+          if (xhr) c.setRequestProperty("X-Requested-With", "XMLHttpRequest")
           val code = c.responseCode
           if (code !in 200..299) throw Exception("HTTP $code")
           val bytes = c.inputStream.use { it.readBytes() }
