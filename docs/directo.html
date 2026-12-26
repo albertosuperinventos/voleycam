@@ -117,14 +117,15 @@ body.hasbrand{padding-bottom:64px}
     const state = v.finished ? ['🏁 FINALIZADO', 'fin'] : v.pre ? ['PRÓXIMAMENTE', 'pre'] : ['🔴 EN JUEGO', ''];
     const inf = v.info || {};
     let phase = '';
-    if (v.finished) phase = football ? 'FINAL' : `FINAL · SETS ${st.h || 0}-${st.a || 0}`;
+    const setsBig = v.finished && !football; // al finalizar (voley): sets en grande
+    if (v.finished) phase = football ? 'FINAL' : 'RESULTADO FINAL';
     else if (v.pre) phase = 'PRÓXIMAMENTE';
     else if (football) phase = `${esc((v.clock && v.clock.period) || '')} · ${clockText(v.clock)}`;
     else phase = `SET ${v.setNo || 1} · SETS ${st.h || 0}-${st.a || 0}`;
     let h = `<div class="top"><div class="brand">Voley<span>Cam</span></div><span class="state ${state[1]}">${state[0]}</span></div>
       <div class="comp">${esc([inf.comp, inf.cat, inf.venue].filter(Boolean).join(' · '))}</div>
       <div class="sb"><div class="tm">${crest('h', v.home)}<div class="n">${name(v.home)}</div></div>
-        <div class="pts">${sc.h || 0}<span> - </span>${sc.a || 0}</div>
+        <div class="pts">${setsBig ? (st.h || 0) : (sc.h || 0)}<span> - </span>${setsBig ? (st.a || 0) : (sc.a || 0)}</div>
         <div class="tm">${crest('a', v.away)}<div class="n">${name(v.away)}</div></div></div>
       <div class="ph">${phase}</div>`;
     if (!football && (hist.length || !v.finished)) {

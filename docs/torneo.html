@@ -37,6 +37,7 @@ td.pts{font:900 16px 'Barlow Condensed',sans-serif}
 .mt .row .n{flex:1;min-width:0;font-weight:700;font-size:15px;overflow-wrap:break-word}
 .mt .row .sc{font:900 22px 'Barlow Condensed',sans-serif;min-width:26px;text-align:center}
 .mt .parc{color:#9fb0d6;font-size:13px;font-weight:700;text-align:center;margin-top:6px;letter-spacing:.3px}
+.mt .parc.setsl{color:#ffc629;font-size:14px}
 .mt .sede{color:#6f80a6;font-size:12px;margin-top:6px}
 .gate{text-align:center;padding-top:70px;color:#c9d4ee}
 .list a{display:block;background:#ffffff12;border-radius:12px;padding:14px;margin:8px 0;color:#fff;text-decoration:none;font-weight:700}
@@ -122,11 +123,16 @@ td.pts{font:900 16px 'Barlow Condensed',sans-serif}
     return h + `</tbody></table><div class="cap">Pts puntos · PJ jugados · PG ganados · PP perdidos · SF/SC sets</div>`;
   }
 
+  // Escudos de las selecciones provinciales alojados en local (favoley bloquea la carga directa)
+  const PROV = ['almeria', 'cadiz', 'cordoba', 'granada', 'huelva', 'jaen', 'malaga', 'sevilla'];
+  const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function escudoLocal(nombre) { const n = norm(nombre); const p = PROV.find(x => n.includes(x)); return p ? ('escudos/' + p + '.png') : ''; }
+
   function fila(e, score) {
-    const img = safeImg(e && e.logo);
+    const img = escudoLocal(e && e.nombre) || safeImg(e && e.logo);
     const s = (score == null ? ((e && e.sets) || '') : score);
     const sc = (s !== '' && s !== '–' && s !== '-') ? esc(s) : '';
-    return `<div class="row">${img ? `<img src="${esc(img)}" alt="">` : ''}<span class="n">${esc((e && e.nombre) || '')}</span><span class="sc">${sc || '·'}</span></div>`;
+    return `<div class="row">${img ? `<img src="${esc(img)}" alt="" onerror="this.style.display='none'">` : ''}<span class="n">${esc((e && e.nombre) || '')}</span><span class="sc">${sc || '·'}</span></div>`;
   }
 
   function listaCal(parts) {
@@ -138,10 +144,19 @@ td.pts{font:900 16px 'Barlow Condensed',sans-serif}
       const cls = /final|jugad/.test(est) ? 'fin' : /juego|vivo|directo|curso/.test(est) ? 'vivo' : '';
       const sl = p.sets_local != null ? p.sets_local : (p.local && p.local.sets);
       const sv = p.sets_visitante != null ? p.sets_visitante : (p.visitante && p.visitante.sets);
-      const parc = Array.isArray(p.parciales) && p.parciales.length
-        ? `<div class="parc">${p.parciales.map(x => esc((x.local == null ? '' : x.local) + '-' + (x.visitante == null ? '' : x.visitante))).join(' · ')}</div>` : '';
+      const P = Array.isArray(p.parciales) ? p.parciales : [];
+      // En juego: puntos del set actual en grande; finalizado/otros: sets en grande
+      let bigL = sl, bigV = sv, setsLine = '';
+      if (cls === 'vivo' && P.length) {
+        const L = P[P.length - 1];
+        bigL = (L.local == null ? '' : L.local);
+        bigV = (L.visitante == null ? '' : L.visitante);
+        setsLine = `<div class="parc setsl">Sets ${esc(sl == null ? 0 : sl)}-${esc(sv == null ? 0 : sv)} · Set ${P.length}</div>`;
+      }
+      const parc = P.length
+        ? `<div class="parc">${P.map(x => esc((x.local == null ? '' : x.local) + '-' + (x.visitante == null ? '' : x.visitante))).join(' · ')}</div>` : '';
       h += `<div class="mt"><div class="mh"><span>${esc(p.cuando || '')}</span><span class="est ${cls}">${esc(p.estado || '')}</span></div>
-        ${fila(p.local, sl)}${fila(p.visitante, sv)}${parc}
+        ${fila(p.local, bigL)}${fila(p.visitante, bigV)}${setsLine}${parc}
         ${p.sede ? `<div class="sede">${esc(p.sede)}</div>` : ''}</div>`;
     });
     return h;
