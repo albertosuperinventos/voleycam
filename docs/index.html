@@ -317,9 +317,9 @@ function start() {
   const fvPending = {}; let fvSeq = 0;
   window.scFv = (id, ok, data) => { const p = fvPending[id]; if (!p) return; delete fvPending[id]; ok ? p.res(data) : p.rej(new Error(data)); };
   const FV_OK = IS_NATIVE || !!ED.fn;   // en el navegador, la versión de clientes lee favoley a través de su servidor
-  async function fvGet(url, image) {
+  async function fvGet(url, image, xhr) {
     if (!IS_NATIVE && ED.fn) {
-      const r = await fetch(`${ED.fn}/favoley?u=${encodeURIComponent(url)}${image ? '&img=1' : ''}`);
+      const r = await fetch(`${ED.fn}/favoley?u=${encodeURIComponent(url)}${image ? '&img=1' : ''}${xhr ? '&xhr=1' : ''}`);
       if (!r.ok) throw new Error('favoley.net no responde (' + r.status + ')');
       return image ? fileToLogo(await r.blob(), 300) : r.text();
     }
@@ -327,7 +327,7 @@ function start() {
     return new Promise((res, rej) => {
       const id = 'fv' + (++fvSeq); fvPending[id] = { res, rej };
       setTimeout(() => { if (fvPending[id]) { delete fvPending[id]; rej(new Error('Sin respuesta de favoley.net')); } }, 30000);
-      window.SportCamNative.fvGet(id, url, !!image);
+      window.SportCamNative.fvGet(id, url, !!image, !!xhr);
     });
   }
   const FV = 'https://favoley.net/publico/';
@@ -455,12 +455,56 @@ function start() {
     const m = (((liga.data || {}).matches || {})[j] || [])[idx]; if (!m) return;
     const homeId = await ligaEnsureTeam(m.home.name), awayId = await ligaEnsureTeam(m.away.name);
     const when = m.date ? m.date + 'T' + (m.time || '00:00') : '';
-    const info = Object.assign({}, live.info || {}, { when, venue: titleCase(m.venue || ''), comp: ((liga.data || {}).comp || live.info.comp || '') });
+    const info = Object.assign({}, live.info || {}, { when, venue: titleCase(m.venue || ''), comp: ((liga.data || {}).comp || live.info.comp || ''), favId: m.id || '' });
     const p = { saved: Date.now(), when, sport: 'volley', homeId, awayId, rules: live.rules || null, info, squadTeam: '' };
     const same = Object.entries(plans).find(([, x]) => x.when === p.when && x.homeId === homeId && x.awayId === awayId);
     await (same ? plansRef.child(same[0]) : plansRef.push()).set(p);
     toast('Guardado en Próximos partidos: pulsa ▶ Cargar el día del partido');
   }
+
+  /* ---------- 🔴 Marcador automático (favoley) ----------
+     Lee el detalle del partido en favoley (sets + puntos del set actual) y pone el
+     marcador solo. Al tocar el marcador a mano se apaga (manual manda). El id del
+     partido lo guarda Preparar en live.info.favId. */
+  let fvAutoBusy = false;
+  function fvAutoOn() { return !!(live.autoFv && live.info && live.info.favId && (IS_NATIVE || ED.fn)); }
+  async function fvAutoTick() {
+    if (!fvAutoOn() || fvAutoBusy || live.finished) return;
+    fvAutoBusy = true;
+    try {
+      const raw = await fvGet(FV + 'competicion_partido_datos.php?id=' + encodeURIComponent(live.info.favId), false, true);
+      const j = JSON.parse(raw);
+      const d = j && j.datos, pt = d && d.partido;
+      if (!pt) return;
+      const sl = +pt.sets_local || 0, sv = +pt.sets_visitante || 0;
+      const need = Math.ceil((((live.rules || {}).bestOf) || 5) / 2);
+      const fin = /final/i.test(pt.estado || '') || sl >= need || sv >= need;
+      const parc = Array.isArray(d.parciales)
+        ? d.parciales.slice().sort((a, b) => (+a.numero_set || 0) - (+b.numero_set || 0)) : [];
+      const finishedN = sl + sv;
+      const history = parc.slice(0, finishedN).map(x => ({ h: +x.puntos_local || 0, a: +x.puntos_visitante || 0 }));
+      let score = { h: 0, a: 0 };
+      if (!fin && parc.length > finishedN) { const c = parc[finishedN]; score = { h: +c.puntos_local || 0, a: +c.puntos_visitante || 0 }; }
+      liveRef.transaction(cur => {
+        const L = SC.normalize(cur);
+        if (!L.autoFv) return L;                       // se apagó mientras se consultaba
+        L.history = history; L.sets = { h: sl, a: sv }; L.score = score;
+        L.finished = fin; L.setNo = Math.max(1, fin ? finishedN : finishedN + 1);
+        return L;
+      });
+    } catch (e) { /* fallo puntual: se reintenta al siguiente ciclo */ }
+    finally { fvAutoBusy = false; }
+  }
+  setInterval(() => { if (fvAutoOn()) fvAutoTick(); }, 12000);
+  function fvAutoToggle() {
+    if (!(IS_NATIVE || ED.fn)) return toast('El automático funciona desde la app de la cámara');
+    if (!(live.info && live.info.favId)) return toast('Carga un partido desde 🏆 Liga FAVoley para usar el automático');
+    const on = !live.autoFv;
+    liveRef.child('autoFv').set(on);
+    toast(on ? 'Marcador automático (favoley) activado' : 'Marcador automático desactivado');
+    if (on) setTimeout(fvAutoTick, 300);
+  }
+
   const ligaMine = n => liga.cfg && liga.cfg.team && fvKey(n) === fvKey(liga.cfg.team);
   /** Próximo partido del club (para la web de familias): fecha y hora solo si están en favoley. */
   function ligaNext() {
@@ -1232,7 +1276,7 @@ function start() {
     const info = volley ? `${live.finished ? 'FINAL' : 'SET ' + live.setNo}${live.history.length ? ' · ' + live.history.map(x => x.h + '-' + x.a).join(' ') : ''}` : esc(live.clock.period);
     const quick = volley ? ['TIEMPO MUERTO', 'tm', 'T. muerto'] : ['DESCANSO', 'half', 'Descanso'];
     return `${compactRow('h')}${compactRow('a')}
-      <div class="cinfo"><span>${info}${scr ? ` · <span style="color:var(--danger)">● ${esc(scr.text)}</span>` : ''}${live.muted ? ' · 🔇' : ''}</span>
+      <div class="cinfo"><span>${info}${scr ? ` · <span style="color:var(--danger)">● ${esc(scr.text)}</span>` : ''}${live.muted ? ' · 🔇' : ''}${(live.info && live.info.favId && (IS_NATIVE || ED.fn)) ? ` · <button class="link" data-act="fvAuto" style="${live.autoFv ? 'color:var(--danger);font-weight:800' : ''}">${live.autoFv ? '🔴 Auto' : '⚪ Auto'}</button>` : ''}</span>
         ${showClock ? `<span class="row" style="flex:0 0 auto;gap:6px"><span class="cclock" id="clk">00:00</span><button class="${live.clock.running ? '' : 'primary'}" style="padding:4px 10px" data-act="clk">${live.clock.running ? '❚❚' : '▶'}</button></span>` : ''}</div>
       <div class="cbtns">
         ${markBtns(true)}
@@ -1288,7 +1332,8 @@ function start() {
     if (volley) {
       h += `<div class="setline">${live.history.map((x, i) => `<span class="pill">${x.h}-${x.a}</span>`).join('')}
         <span class="pill now">${live.finished ? 'FINAL' : 'SET ' + live.setNo}</span>
-        <button class="link" data-act="setsToggle">${showSets ? 'Cerrar' : '✎ Corregir'}</button></div>`;
+        <button class="link" data-act="setsToggle">${showSets ? 'Cerrar' : '✎ Corregir'}</button>
+        ${(live.info && live.info.favId && (IS_NATIVE || ED.fn)) ? `<button class="link" data-act="fvAuto" style="${live.autoFv ? 'color:var(--danger);font-weight:800' : ''}">${live.autoFv ? '🔴 Auto favoley ON' : '⚪ Auto favoley'}</button>` : ''}</div>`;
       if (live.finished) h += `<div class="final">PARTIDO TERMINADO</div>` + (finishPanel() ? '' : finishButton());
       if (showSets) h += setsCard();
     }
@@ -2110,7 +2155,11 @@ function start() {
 
   async function handle(d) {
     const s = d.s, v = d.v;
+    if (live.autoFv && ['point', 'goal', 'minus', 'setAdj', 'setEdit', 'setDel', 'setAdd'].includes(d.act)) {
+      liveRef.child('autoFv').set(false); toast('Marcador manual (automático apagado)');
+    }
     switch (d.act) {
+      case 'fvAuto': return fvAutoToggle();
       case 'point': {
         const before = live, next = SC.volleyPoint(live, s);
         act(L => SC.volleyPoint(L, s));
