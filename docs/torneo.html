@@ -84,13 +84,26 @@ td.pts{font:900 16px 'Barlow Condensed',sans-serif}
     }, () => gate('No se pudo conectar.'));
   }
 
+  // Orden de las fases: grupos antes que eliminatorias (Puestos) y femenino antes que masculino
+  function ordenFases(grupos) {
+    const peso = k => {
+      const n = String((grupos[k] && grupos[k].nombre) || k).toLowerCase();
+      return (/grupo/.test(n) ? 0 : 2) + (/femenin/.test(n) ? 0 : 1);
+    };
+    const nom = k => String((grupos[k] && grupos[k].nombre) || k);
+    return Object.keys(grupos).sort((a, b) => peso(a) - peso(b) || nom(a).localeCompare(nom(b), 'es', { numeric: true }));
+  }
+
   function render(t) {
     if (!t) return gate('Todavía no hay datos de este torneo. Esta página se actualizará sola.');
     const grupos = t.grupos || {};
-    const keys = Object.keys(grupos);
+    const keys = ordenFases(grupos);
     if (!keys.length) return gate('Torneo sin grupos todavía.');
     if (!state.gkey || !grupos[state.gkey]) state.gkey = keys[0];
     const g = grupos[state.gkey];
+    // Las eliminatorias no tienen clasificación: se muestra directamente el calendario
+    const hayClas = (g.clasificacion || []).length > 0;
+    const sub = hayClas ? state.sub : 'calendario';
 
     let h = `<div class="top"><div class="brand">Voley<span>Cam</span></div><div class="upd">${esc(hace(t.actualizado))}</div></div>`;
     h += `<h1>${esc(t.nombre || 'Torneo')}</h1>`;
@@ -98,11 +111,11 @@ td.pts{font:900 16px 'Barlow Condensed',sans-serif}
     h += `<div class="tabs">` + keys.map(k =>
       `<button class="tab ${k === state.gkey ? 'on' : ''}" data-g="${esc(k)}">${esc(grupos[k].nombre || k)}</button>`).join('') + `</div>`;
 
-    h += `<div class="sub">
-      <button class="tab ${state.sub === 'clasificacion' ? 'on' : ''}" data-s="clasificacion">Clasificación</button>
-      <button class="tab ${state.sub === 'calendario' ? 'on' : ''}" data-s="calendario">Calendario</button></div>`;
+    if (hayClas) h += `<div class="sub">
+      <button class="tab ${sub === 'clasificacion' ? 'on' : ''}" data-s="clasificacion">Clasificación</button>
+      <button class="tab ${sub === 'calendario' ? 'on' : ''}" data-s="calendario">Calendario</button></div>`;
 
-    if (state.sub === 'clasificacion') h += tablaClas(g.clasificacion || []);
+    if (sub === 'clasificacion') h += tablaClas(g.clasificacion || []);
     else h += listaCal(g.calendario || []);
 
     h += `<a class="back" href="https://favoley.net" target="_blank" rel="noopener">Datos de favoley.net ↗</a>`;
