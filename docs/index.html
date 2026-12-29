@@ -432,7 +432,8 @@ function start() {
     .replace(/\b(Cv|Cd|Cdu|Cdv|Ad|Ud|Vc|1af|C\.v\.|C\.d\.)\b/g, x => x.toUpperCase())
     .replace(/ (De|Del|La|Las|Los|El|Y) /g, x => x.toLowerCase()).replace(/\bCvsa\b/g, 'CVSA');
   function shortName(n) {
-    const stop = new Set(['CV', 'C.V.', 'CLUB', 'VOLEIBOL', 'CD', 'C.D.', 'CDU', 'CDV', 'AD', 'A.D.', 'UD', 'U.D.', 'DE', 'DEL', 'FUNDACIÓN', 'CIUDAD', '1AF']);
+    const stop = new Set(['CV', 'C.V.', 'CLUB', 'VOLEIBOL', 'CD', 'C.D.', 'CDU', 'CDV', 'AD', 'A.D.', 'UD', 'U.D.', 'DE', 'DEL', 'FUNDACIÓN', 'CIUDAD', '1AF',
+      'SELECCION', 'SELECCIÓN', 'PROVINCIAL', 'JUNIOR', 'JUVENIL', 'SENIOR', 'CADETE', 'INFANTIL', 'ALEVIN', 'ALEVÍN', 'BENJAMIN', 'BENJAMÍN', 'FEMENINO', 'FEMENINA', 'MASCULINO', 'MASCULINA']);
     const w = String(n).toUpperCase().split(/\s+/).filter(x => x && !stop.has(x));
     if (!w.length) return String(n).toUpperCase().slice(0, 12);
     return (w[0].length <= 3 && w[1] ? w[0] + ' ' + w[1] : w[0]).slice(0, 13);
@@ -441,7 +442,12 @@ function start() {
   async function ligaEnsureTeam(name) {
     const f = Object.entries(teams).find(([, t]) => (t.name || '').trim().toLowerCase() === name.trim().toLowerCase());
     const logo = ligaLogo(name);
-    if (f) { if (!f[1].logo && logo) await teamsRef.child(f[0]).child('logo').set(logo); return f[0]; }
+    if (f) {
+      if (!f[1].logo && logo) await teamsRef.child(f[0]).child('logo').set(logo);
+      const sh = shortName(name), cur = String(f[1].short || '').toUpperCase();
+      if (!f[1].short || cur.startsWith('SELECC')) await teamsRef.child(f[0]).child('short').set(sh);
+      return f[0];
+    }
     const r = teamsRef.push(); await r.set({ name: titleCase(name), short: shortName(name), color: '#555555', logo });
     return r.key;   // la lista de equipos se actualiza sola desde Firebase (con escudo, color y nombre corto)
   }
