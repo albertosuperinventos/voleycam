@@ -87,7 +87,8 @@ td.pts{font:900 16px 'Barlow Condensed',sans-serif}
   function render(t) {
     if (!t) return gate('Todavía no hay datos de este torneo. Esta página se actualizará sola.');
     const grupos = t.grupos || {};
-    const keys = Object.keys(grupos);
+    const ordG = n => { n = (n || '').toUpperCase(); const gen = n.includes('FEMENIN') ? 0 : (n.includes('MASCULIN') ? 1 : 2); const pue = n.includes('PUESTO') ? 1 : 0; return gen * 10 + pue; };
+    const keys = Object.keys(grupos).sort((a, b) => (ordG((grupos[a] || {}).nombre) - ordG((grupos[b] || {}).nombre)) || a.localeCompare(b));
     if (!keys.length) return gate('Torneo sin grupos todavía.');
     if (!state.gkey || !grupos[state.gkey]) state.gkey = keys[0];
     const g = grupos[state.gkey];
