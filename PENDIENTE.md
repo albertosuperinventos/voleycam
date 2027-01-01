@@ -384,7 +384,7 @@ Contexto: próximamente un torneo de federaciones andaluzas; Albert quiere varia
   - Para que el cuadro (partidos + cruces) aparezca en ambas apps: o A) escribir el torneo en las dos bases (clave de Albert en la suya + clave de academia en clientes), o B) publicarlo en un sitio común (JSON/nodo) y añadir a las apps "importar torneo por código" a sus `plans`.
   - Falta: generador del cuadro (grupos + cruces) que escriba en `plans`.
 
-- HECHO 1/1/2027 (rama `convocatoria-por-pantalla`, 1.9.17 code 34, desde main 1.9.16; prueba de compilación OK, SIN compilar en main): Partido → Convocatoria → «Jugadoras por pantalla»: Automático / 5+5 / 6+6 / 7+7, recordado por equipo (squad/byTeam/<equipo>/per). Con 5, dos filas de 3 con el escudo en el hueco. Escudo de Sevilla del repo centrado y sin fondo blanco.
+- HECHO 1/1/2027 (rama `convocatoria-por-pantalla`, COMPILADO en main el 1/1/2027 como 1.9.17 code 34; falta probar la diapositiva en el móvil): Partido → Convocatoria → «Jugadoras por pantalla»: Automático / 5+5 / 6+6 / 7+7, recordado por equipo (squad/byTeam/<equipo>/per). Con 5, dos filas de 3 con el escudo en el hueco. Escudo de Sevilla del repo centrado y sin fondo blanco.
   - OJO: la antigua rama app-nombres-seleccion (también «1.9.17», PR 12 cerrado) no se usa: es anterior a la 1.9.16.
   - OJO: las ramas `app-*` publican la web de clientes y el servidor al hacer push; por eso esta no lleva ese nombre (la prueba se lanza a mano).
   - OJO: en la 1.9.16, «Preparar» e «Importar equipos» vuelven a poner el escudo del paquete en las selecciones.
