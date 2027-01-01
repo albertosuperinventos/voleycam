@@ -779,6 +779,14 @@ function start() {
   const plList = () => Object.entries(players).sort((a, b) => (+a[1].dorsal || 99) - (+b[1].dorsal || 99) || String(a[1].nombre).localeCompare(b[1].nombre));
   /** Convocatoria del equipo elegido (se recuerda una por equipo). */
   const squadSel = () => { const bt = squad.byTeam && squad.byTeam[squadTeamKeyOf()]; return (bt && bt.ids) || (!squad.byTeam ? squad.ids : null) || {}; };
+  /** Jugadoras por pantalla (se recuerda por equipo): 5, 6 o 7; 0 = automático. */
+  const SQUAD_PER = [5, 6, 7];
+  const squadPer = () => { const bt = squad.byTeam && squad.byTeam[squadTeamKeyOf()]; const v = +(bt && bt.per) || 0; return SQUAD_PER.includes(v) ? v : 0; };
+  function setSquadPer(v) {
+    const k = squadTeamKeyOf(), upd = {}; upd['byTeam/' + k + '/per'] = SQUAD_PER.includes(v) ? v : null;
+    if (!squad.byTeam && squad.ids) { upd['byTeam/' + k + '/ids'] = squad.ids; upd.ids = null; }   // formato antiguo: no perder la convocatoria
+    return squadRef.update(upd);
+  }
   const squadIds = () => Object.keys(squadSel()).filter(id => players[id]);
   /** Guarda la selección del equipo actual (y pasa la antigua convocatoria única al nuevo formato). */
   function setSquadSel(ids) {
@@ -806,7 +814,7 @@ function start() {
       const t = squadTeam();
       const list = squadIds().map(id => { const p = players[id]; return { d: String(squadNum(id) ?? ''), n: p.nombre || '', p: p.pos || '', c: !!p.cap, img: p.img || '', kind: p.imgKind || 'foto' }; })
         .sort((a, b) => (+a.d || 99) - (+b.d || 99));
-      const data = (list.length && list.length <= SQUAD_MAX) ? { name: (t.name || '').toUpperCase(), logo: t.logo || '', tag: squad.tag || '', players: list } : null;
+      const data = (list.length && list.length <= SQUAD_MAX) ? { name: (t.name || '').toUpperCase(), logo: t.logo || '', tag: squad.tag || '', per: squadPer(), players: list } : null;
       try { window.SportCamNative.setSquad(data ? JSON.stringify(data) : ''); } catch (e) {}
     }, 300);
   }
@@ -842,6 +850,8 @@ function start() {
     return `<div class="card">
       <div class="grid2"><div><label style="margin-top:0">Equipo</label><select id="sqTeam">${teamSel}</select></div>
         <div><label style="margin-top:0">Lema (opcional)</label><input id="sqTag" maxlength="24" placeholder="${esc(ED.phTag || '#VAMOSTOMARES')}" value="${esc(squad.tag || '')}"></div></div>
+      <label>Jugadoras por pantalla</label><select id="sqPer"><option value="0">Automático</option>${SQUAD_PER.map(v => `<option value="${v}" ${squadPer() === v ? 'selected' : ''}>${v} + ${v}</option>`).join('')}</select>
+      ${squadPer() && n > squadPer() * 2 ? `<p class="small" style="color:var(--warn);margin:6px 0 0">⚠ Con ${n} convocadas y ${squadPer()} por pantalla saldrán ${Math.ceil(n / squadPer())} pantallas.</p>` : ''}
       <div style="margin-top:8px">${list.map(([id, p]) => `<div class="optrow" style="padding:6px 0">
         <label style="margin:0;display:flex;gap:10px;align-items:center;flex:1;font-weight:600;color:var(--text)"><input type="checkbox" data-sq="${id}" ${sel[id] ? 'checked' : ''} style="width:22px;height:22px">${esc(p.nombre || '')}<span class="muted small">${esc(p.pos || '')}</span></label>
         <input type="number" data-sqnum="${id}" value="${esc(String(squadNum(id) ?? ''))}" title="Dorsal con este equipo (se recuerda)" style="width:64px" ${sel[id] ? '' : 'disabled'}></div>`).join('')}</div>
@@ -2174,6 +2184,7 @@ function start() {
       if (squad.num && squad.num[id] != null) squadRef.child('num/' + id).remove();
     }));
     on('sqTeam', 'change', e => squadRef.child('team').set(e.target.value || null));
+    on('sqPer', 'change', e => setSquadPer(+e.target.value));
     on('sqTag', 'change', e => squadRef.child('tag').set(e.target.value.trim() || null));
     on('shChannel', 'change', e => shareRef.child('channel').set(e.target.value.trim() || DEFAULT_CHANNEL));
     on('shChatMsg', 'change', e => shareRef.child('chatMsg').set(e.target.value.trim()));
