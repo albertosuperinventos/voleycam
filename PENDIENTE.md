@@ -388,3 +388,4 @@ Contexto: próximamente un torneo de federaciones andaluzas; Albert quiere varia
   - OJO: la antigua rama app-nombres-seleccion (también «1.9.17», PR 12 cerrado) no se usa: es anterior a la 1.9.16.
   - OJO: las ramas `app-*` publican la web de clientes y el servidor al hacer push; por eso esta no lleva ese nombre (la prueba se lanza a mano).
   - OJO: en la 1.9.16, «Preparar» e «Importar equipos» vuelven a poner el escudo del paquete en las selecciones.
+- HECHO 1/1/2027 (rama `web-iconos`, SIN publicar): icono propio en los accesos directos web (mando, marcador, torneo, invitados), distinto en clientes. Publicar en main el 2/1 cuando acabe el partido, con [skip ci] para no recompilar la APK, y lanzar a mano «Web de clientes».
