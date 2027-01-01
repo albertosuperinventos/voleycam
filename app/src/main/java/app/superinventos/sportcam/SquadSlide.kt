@@ -19,9 +19,11 @@ import kotlin.math.min
 data class SquadPlayer(val dorsal: String, val name: String, val pos: String, val captain: Boolean, val img: String, val kind: String)
 
 /** Convocatoria para la diapositiva de plantilla del PREPARTIDO. */
-data class Squad(val teamName: String, val teamLogo: String, val tag: String, val players: List<SquadPlayer>) {
-  /** 7 por pantalla (fila de 4 + fila de 3 y el escudo en el hueco); con 15-16, de 8 en 8. */
-  val perPage get() = if (players.size <= 14) 7 else 8
+data class Squad(val teamName: String, val teamLogo: String, val tag: String, val players: List<SquadPlayer>,
+                 /** Jugadoras por pantalla elegidas en el mando (5, 6 o 7); 0 = automático. */
+                 val per: Int = 0) {
+  /** Lo elegido o, en automático, 7 por pantalla (fila de 4 + fila de 3 y el escudo en el hueco); con 15-16, de 8 en 8. */
+  val perPage get() = if (per in 5..7) per else if (players.size <= 14) 7 else 8
   val pages get() = if (players.isEmpty()) 0 else ceil(players.size / perPage.toDouble()).toInt()
 
   companion object {
@@ -33,7 +35,7 @@ data class Squad(val teamName: String, val teamLogo: String, val tag: String, va
           val p = arr!!.getJSONObject(i)
           SquadPlayer(p.optString("d"), p.optString("n"), p.optString("p"), p.optBoolean("c"), p.optString("img"), p.optString("kind", "foto"))
         }
-        if (list.isEmpty()) null else Squad(o.optString("name"), o.optString("logo"), o.optString("tag"), list)
+        if (list.isEmpty()) null else Squad(o.optString("name"), o.optString("logo"), o.optString("tag"), list, o.optInt("per"))
       }
     } catch (_: Exception) { null }
   }
@@ -77,12 +79,13 @@ class SquadSlide(private val width: Int, private val height: Int, private val fo
     // Tarjetas
     val per = sq.perPage
     val items: List<SquadPlayer?> = sq.players.drop(page * per).take(per).let { if (it.size < 8) it + listOf(null) else it }
-    val cw = d(220f); val ch = d(296f); val gx = d(24f); val gy = d(14f); val y0 = headH + d(20f)
+    val cols = if (sq.per == 5 && items.size > 4) 3 else 4   // 5 + escudo: dos filas de 3
+    val cw = d(220f); val ch = d(296f); val gx = d(if (cols == 3) 60f else 24f); val gy = d(14f); val y0 = headH + d(20f)
     items.forEachIndexed { i, pl ->
-      val row = i / 4
-      val inRow = min(4, items.size - row * 4)
+      val row = i / cols
+      val inRow = min(cols, items.size - row * cols)
       val xs = (width - (inRow * cw + (inRow - 1) * gx)) / 2f
-      val x = xs + (i % 4) * (cw + gx); val y = y0 + row * (ch + gy)
+      val x = xs + (i % cols) * (cw + gx); val y = y0 + row * (ch + gy)
       val r = RectF(x, y, x + cw, y + ch)
       if (pl == null) crestSlot(c, sq, r) else card(c, sq, pl, r)
     }
